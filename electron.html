@@ -100,6 +100,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .copy:focus-visible{outline:2px solid var(--accent)}
 textarea.fallback{width:100%;height:120px;font-family:var(--f-mono);font-size:11px;background:var(--bg);color:var(--ink);border:1px solid var(--line)}
 @media (prefers-reduced-motion:reduce){.prog i{transition:none}}
+ .sweep-inputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}.sweep-inputs label{font-size:12px;color:var(--muted)}.sweep-inputs input,.sweep-inputs select{display:block;width:100%;margin-top:5px}#swRun{width:auto}#swTable{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}#swTable th,#swTable td{text-align:right;padding:7px;border-bottom:1px solid var(--line)}#swTable caption{text-align:left;color:var(--muted)}summary{cursor:pointer}details input[type=number]{width:100%}a{color:var(--accent)}
 </style>
 </head><body>
 
@@ -109,6 +110,7 @@ textarea.fallback{width:100%;height:120px;font-family:var(--f-mono);font-size:11
   <p class="sub">Single-scattering transport, 100 eV – 1 MeV. Screened-Rutherford elastic scattering with continuous slowing-down (relativistic Bethe with the Joy–Luo low-energy correction, plus bremsstrahlung loss).</p>
 </header>
 
+<p class="hint"><a href="index.html">All tools</a> · <a href="#thicknessModule">Thin-film thickness module ↓</a></p>
 <div class="grid">
 <aside class="rail">
   <div class="field">
@@ -159,6 +161,18 @@ textarea.fallback{width:100%;height:120px;font-family:var(--f-mono);font-size:11
   </div>
 
   <div class="field">
+    <label class="lab"><input type="checkbox" id="seEnabled"> Track secondary electrons</label>
+    <details><summary>Secondary model parameters</summary>
+      <p class="hint">Illustrative effective parameters shared by both surfaces. Calibrate for the material and surface condition.</p>
+      <label class="lab" for="seCreation">Energy per generated SE (eV)</label><input id="seCreation" type="number" value="50" min="50" max="10000" step="any">
+      <label class="lab" for="seScale">Internal energy scale (eV)</label><input id="seScale" type="number" value="4" min="0.1" max="50" step="any">
+      <label class="lab" for="seElastic">Elastic mean free path (nm)</label><input id="seElastic" type="number" value="1" min="0.1" max="1000" step="any">
+      <label class="lab" for="seLoss">Inelastic loss length (nm)</label><input id="seLoss" type="number" value="3" min="0.1" max="1000" step="any">
+      <label class="lab" for="seBarrier">Surface barrier (eV)</label><input id="seBarrier" type="number" value="4.5" min="0" max="49.9" step="any">
+    </details>
+    <p class="hint">Front = beam-entry surface (z = 0); back = exit surface (z = thickness). SE are separate from primary backscatter and transmission.</p>
+  </div>
+  <div class="field">
     <button class="btn" id="run" type="button">Run simulation</button>
     <div class="prog" aria-hidden="true"><i id="bar"></i></div>
     <p class="hint" id="status">Ready.</p>
@@ -189,8 +203,27 @@ textarea.fallback{width:100%;height:120px;font-family:var(--f-mono);font-size:11
     <div class="card"><h2>Exit energy spectrum <span>per incident electron</span></h2><canvas id="spChart" aria-label="Energy spectrum of backscattered and transmitted electrons"></canvas></div>
   </div>
 
+  <section class="card" id="thicknessModule" aria-labelledby="thicknessTitle">
+    <h2 id="thicknessTitle">Thin-film thickness module <span>front and back secondary emission</span></h2>
+    <p class="hint">Sweep normal thickness using the beam direction below and the material, beam energy, electron count and secondary parameters in the sidebar. Generation and tracking are always enabled here. The beam enters the front surface; 0° is normal incidence and the default is 35°. ± values are one standard error across incident histories.</p>
+    <div class="sweep-inputs">
+      <label>Beam angle from film normal (°)<input id="swTilt" type="number" min="0" max="80" value="35" step="any"></label>
+      <label>Minimum (nm)<input id="swMin" type="number" min="0.1" max="1000000" value="5" step="any"></label>
+      <label>Maximum (nm)<input id="swMax" type="number" min="0.1" max="1000000" value="500" step="any"></label>
+      <label>Points<input id="swPoints" type="number" min="2" max="100" value="16"></label>
+      <label>Spacing<select id="swSpacing"><option value="log">Logarithmic</option><option value="linear">Linear</option></select></label>
+      <label>Random seed<input id="swSeed" type="number" min="0" max="4294967295" value="12852" step="1"></label>
+      <label>Front collection fraction<input id="swFront" type="number" min="0" max="1" value="1" step="any"></label>
+      <label>Back collection fraction<input id="swBack" type="number" min="0" max="1" value="1" step="any"></label>
+    </div>
+    <div class="ctl"><button class="btn" type="button" id="swRun">Run thickness sweep</button><button class="tog" type="button" id="swCSV" disabled>Save sweep CSV</button></div>
+    <p class="hint" id="swStatus" role="status" aria-live="polite">Ready. Collection fractions form an illustrative detector signal: f × front + b × back.</p>
+    <canvas id="swChart" aria-label="Front and back secondary electron yields and collected signal versus film thickness"></canvas>
+    <div style="overflow-x:auto"><table id="swTable"><caption>Secondary electrons per incident electron</caption><thead><tr><th>Thickness (nm)</th><th>Histories</th><th>Front ± SE</th><th>Back ± SE</th><th>Collected ± SE</th></tr></thead><tbody></tbody></table></div>
+    <p class="hint"><b>Calibration required.</b> This is an effective generation/transport model, with no fitted material SE data or detector fields. Collection fractions are constant efficiencies, not TLD/ICE simulations. Multiple thicknesses can give the same signal; a curve alone does not establish a unique thickness. Conlan et al. calibrated detector greyscale against EELS: <a href="https://doi.org/10.1111/jmi.12852" target="_blank" rel="noopener">Direct measurement of TEM lamella thickness in FIB-SEM</a>. Thickness here is in nm, not EELS t/λ.</p>
+  </section>
   <div class="foot">
-    <p><b>Model limits.</b> Energy loss is continuous (no straggling, no plasmon or core-loss events, no secondary electrons), so the transmitted spectrum width comes only from path-length variation. Screened Rutherford overestimates backscatter for heavy elements at low keV by ~10% compared with Mott cross sections. Bremsstrahlung energy is assumed to escape the sample. Below ~1 keV the Joy–Luo stopping power and the CSDA picture are approximate. Tracking stops at max(50 eV, 0.2% of E₀).</p>
+    <p><b>Model limits.</b> Energy loss is continuous (no straggling, no explicit plasmon or core-loss events), so the transmitted spectrum width comes only from path-length variation. Screened Rutherford overestimates backscatter for heavy elements at low keV by ~10% compared with Mott cross sections. Bremsstrahlung energy is assumed to escape the sample. Below ~1 keV the Joy–Luo stopping power and the CSDA picture are approximate. Primary tracking stops at max(50 eV, 0.2% of E₀), or 50 eV with SE enabled. The optional effective SE model uses weighted packets, an internal gamma energy distribution capped at 50 eV, isotropic elastic scattering, exponential inelastic absorption and a planar normal-energy barrier. Its adjustable parameters are illustrative, not material-specific predictions. Cascade multiplication is folded into the energy-per-SE parameter; charging, surface chemistry, detector fields and SE from chamber surfaces are omitted.</p>
     <button class="copy" id="copy" type="button">Copy results as CSV</button>
   </div>
   <textarea class="fallback" id="csvBox" hidden aria-label="Results CSV"></textarea>
@@ -251,8 +284,35 @@ function buildModel(mat, E0, Ecut) {
     S0col: s0[0], S0rad: s0[1], lam0: l0, ZA: ZA };
 }
 
+function secondaryConfig(input) {
+  var s = Object.assign({ enabled: false, creationEV: 50, energyScaleEV: 4, elasticNm: 1, lossLengthNm: 3, barrierEV: 4.5 }, input);
+  ['creationEV', 'energyScaleEV', 'elasticNm', 'lossLengthNm'].forEach(function (k) { if (!Number.isFinite(s[k]) || s[k] <= 0) throw new Error('Invalid secondary parameter: ' + k); });
+  if (s.creationEV < 50 || s.energyScaleEV > 50 || !Number.isFinite(s.barrierEV) || s.barrierEV < 0 || s.barrierEV >= 50) throw new Error('Require creation energy ≥50 eV, energy scale ≤50 eV and barrier 0–<50 eV.');
+  return s;
+}
+function secondarySummary(r, front, back) {
+  var t = r.tally, n = r.n, sum = front * t.seFront + back * t.seBack;
+  var sq = front * front * t.seFF + back * back * t.seBB + 2 * front * back * t.seFB;
+  return { yield: n ? sum / n : 0, sem: n > 1 ? Math.sqrt(Math.max(0, sq - sum * sum / n) / (n * (n - 1))) : null };
+}
+function createSweep(p) {
+  p = Object.assign({ tilt: 35 }, p, { Ecut: 0.05 });
+  if (!Number.isFinite(p.tilt) || p.tilt < 0 || p.tilt > 80) throw new Error('Beam angle must be 0–80 degrees from the film normal.');
+  if (!Array.isArray(p.thicknesses) || !p.thicknesses.length || p.thicknesses.length > 100 || p.thicknesses.some(function (t) { return !Number.isFinite(t) || t <= 0; })) throw new Error('Provide 1–100 positive thicknesses in cm.');
+  var se = secondaryConfig(Object.assign({}, p.se, { enabled: true })), rows = [], index = 0, current = null;
+  function step(ms) {
+    if (index >= p.thicknesses.length) return true;
+    if (!current) current = createSim(Object.assign({}, p, { thick: p.thicknesses[index], se: se, nTraj: 0, fov: p.thicknesses[index], seed: p.seed === undefined ? undefined : (p.seed + index) >>> 0 }));
+    if (current.step(ms)) { var r = current.result(); rows.push({ thickness: r.thick, n: r.n, tally: r.tally }); current = null; index++; }
+    return index >= p.thicknesses.length;
+  }
+  return { step: step, done: function () { return index * p.n + (current ? current.done() : 0); }, result: function () { return { rows: rows.slice(), partial: current && current.done() ? { thickness: p.thicknesses[index], n: current.done(), tally: current.result().tally } : null, params: p, se: se }; } };
+}
 function createSim(p) {
   var mat = p.mat, E0 = p.E0, Ecut = p.Ecut, film = p.thick > 0, T = p.thick;
+  var SE = secondaryConfig(p.se);
+  var random = Math.random;
+  if (p.seed !== undefined) { var seed = p.seed >>> 0; random = function () { seed += 0x6D2B79F5; var a = seed; a = Math.imul(a ^ a >>> 15, a | 1); a ^= a + Math.imul(a ^ a >>> 7, a | 61); return ((a ^ a >>> 14) >>> 0) / 4294967296; }; }
   var M = buildModel(mat, E0, Ecut);
   var tilt = p.tilt * Math.PI / 180, sinT = Math.sin(tilt), cosT = Math.cos(tilt);
   var FRAC = 0.04;
@@ -263,6 +323,7 @@ function createSim(p) {
   var map, dep, specB, specT, tally, depX, NDX = 4000, exitX, nExit = 0;
   var recStep;
 
+  var seTr = [], pulseF = 0, pulseB = 0;
   function track(rec, out) {
     var x = 0, y = 0, z = 0, u = sinT, v = 0, w = cosT, E = E0, maxz = 0, maxx = 0;
     var pts = rec ? [0, 0, E0] : null, lx = 0, lz = 0;
@@ -273,12 +334,12 @@ function createSim(p) {
       var Sc = M.Sc[i] + t * (M.Sc[i + 1] - M.Sc[i]);
       var Sr = M.Sr[i] + t * (M.Sr[i + 1] - M.Sr[i]);
       var S = Sc + Sr;
-      var s = -lam * Math.log(1 - Math.random()), coll = true;
+      var s = -lam * Math.log(1 - random()), coll = true;
       var smax = FRAC * E / S; if (s > smax) { s = smax; coll = false; }
       var nzp = z + w * s;
       if (nzp < 0 || (film && nzp > T)) { // leaves the sample
         var zb = nzp < 0 ? 0 : T, sp = (zb - z) / w;
-        if (tally) { deposit(x + u * sp / 2, z + w * sp / 2, Sc * sp); tally.Erad += Sr * sp; }
+        if (tally) { collisionLoss(x, z, u, w, sp, Sc * sp, rec); tally.Erad += Sr * sp; }
         var Ex = E - S * sp; if (Ex < 0) Ex = 0;
         x += u * sp; z = zb;
         if (pts) pts.push(x, z, Ex);
@@ -286,22 +347,22 @@ function createSim(p) {
         return;
       }
       var dE = S * s;
-      if (tally) { deposit(x + u * s / 2, z + w * s / 2, Sc * s); tally.Erad += Sr * s; }
+      if (tally) { collisionLoss(x, z, u, w, s, Sc * s, rec); tally.Erad += Sr * s; }
       x += u * s; y += v * s; z = nzp; E -= dE;
       if (z > maxz) maxz = z; var ax = x < 0 ? -x : x; if (ax > maxx) maxx = ax;
       if (E <= Ecut) {
-        if (tally) deposit(x, z, E);
+        if (tally) collisionLoss(x, z, 0, 0, 0, E, rec);
         if (pts) pts.push(x, z, Ecut);
         if (out) { out.fate = 0; out.E = 0; out.maxz = maxz; out.maxx = maxx; out.pts = pts; }
         return;
       }
       if (coll) {
-        var r = Math.random(), k = 0, base = i * ne;
+        var r = random(), k = 0, base = i * ne;
         while (k < ne - 1 && r > M.cum[base + k]) k++;
         var al = els[k].a / (E * (1 + E / (2 * MC2)));
-        var R = Math.random();
+        var R = random();
         var ct = 1 - 2 * al * R / (1 + al - R);
-        var st = Math.sqrt(Math.max(0, 1 - ct * ct)), ph = 2 * Math.PI * Math.random();
+        var st = Math.sqrt(Math.max(0, 1 - ct * ct)), ph = 2 * Math.PI * random();
         var cp = Math.cos(ph), sn = Math.sin(ph), nu, nv, nw;
         if (Math.abs(w) > 0.99999) { nu = st * cp; nv = st * sn; nw = w > 0 ? ct : -ct; }
         else {
@@ -316,7 +377,63 @@ function createSim(p) {
       if (pts) { var dx = x - lx, dz = z - lz; if (dx * dx + dz * dz > recStep * recStep) { pts.push(x, z, E); lx = x; lz = z; } }
     }
   }
+  // Weighted packets: energy/W generated electrons, one sampled electron per stratum.
+  // Each packet transfers its actual weighted kinetic energy out of the primary loss.
+  function collisionLoss(x, z, u, w, distance, energy, rec) {
+    if (!SE.enabled || energy <= 0) { deposit(x + u * distance / 2, z + w * distance / 2, energy); return; }
+    var cuts = [0, distance], band = 10 * SE.lossLengthNm * 1e-7;
+    if (w !== 0) [band, T - band].forEach(function (depth, j) {
+      if (j && !film) return;
+      var d = (depth - z) / w; if (d > 0 && d < distance) cuts.push(d);
+    });
+    cuts.sort(function (a, b) { return a - b; });
+    if (!distance) cuts = [0, 0];
+    for (var c = 1; c < cuts.length; c++) {
+      var start = cuts[c - 1], span = cuts[c] - start, midz = z + w * (start + span / 2);
+      var near = midz <= band || (film && T - midz <= band);
+      var parts = near ? Math.max(1, Math.ceil(span / (SE.lossLengthNm * 0.5e-7))) : 1;
+      for (var j = 0; j < parts; j++) {
+        var d = start + span * (j + random()) / parts, ex = x + u * d, ez = z + w * d;
+        var loss = distance ? energy * span / distance / parts : energy;
+        var birth;
+        do { birth = -SE.energyScaleEV * Math.log(Math.max(1e-30, random() * random())); } while (birth > 50);
+        var weight = loss * 1000 / SE.creationEV;
+        deposit(ex, ez, loss - weight * birth / 1000);
+        tally.seGenerated += weight;
+        secondary(ex, ez, birth, weight, rec);
+      }
+    }
+  }
+  function secondary(x, z, E, weight, rec) {
+    var w = 2 * random() - 1, ph = 2 * Math.PI * random(), u = Math.sqrt(1 - w * w) * Math.cos(ph);
+    var pts = rec && seTr.length < 250 ? [x, z, E / 1000] : null, fate = 0;
+    var remaining = -SE.lossLengthNm * 1e-7 * Math.log(1 - random());
+    for (var g = 0; g < 10000; g++) {
+      var elastic = -SE.elasticNm * 1e-7 * Math.log(1 - random());
+      var boundary = w < 0 ? -z / w : film && w > 0 ? (T - z) / w : Infinity;
+      var hitBoundary = boundary <= elastic && boundary <= remaining;
+      var step = Math.min(elastic, remaining, boundary);
+      x += u * step; z += w * step; remaining -= step;
+      if (pts) pts.push(x, z, E / 1000);
+      if (hitBoundary) {
+        z = w < 0 ? 0 : T;
+        if (E * w * w > SE.barrierEV) {
+          fate = w < 0 ? 1 : 2;
+          var escaped = weight * (E - SE.barrierEV) / 1000;
+          if (fate === 1) { tally.seFront += weight; pulseF += weight; } else { tally.seBack += weight; pulseB += weight; }
+          tally.Ese += escaped;
+          deposit(x, z, weight * SE.barrierEV / 1000);
+          break;
+        }
+        w = -w; // specular reflection below the normal-energy barrier
+      } else if (remaining <= 0) { deposit(x, z, weight * E / 1000); tally.seAbsorbed += weight; break; }
+      else { w = 2 * random() - 1; ph = 2 * Math.PI * random(); u = Math.sqrt(1 - w * w) * Math.cos(ph); }
+      if (g === 9999) { deposit(x, z, weight * E / 1000); tally.seAbsorbed += weight; tally.seLimited += weight; }
+    }
+    if (pts) seTr.push({ f: fate, weight: weight, p: new Float32Array(pts) });
+  }
   function deposit(x, z, e) {
+    if (film && z === T) z = T * (1 - 1e-12);
     tally.Edep += e;
     var iz = (z / Zg * ND) | 0; if (iz >= 0 && iz < ND) dep[iz] += e; else tally.Eout += e;
     var dx = ((x + Xg) / (2 * Xg) * NDX) | 0; if (dx >= 0 && dx < NDX) depX[dx] += e;
@@ -341,13 +458,14 @@ function createSim(p) {
   map = new Float64Array(NX * NZ); dep = new Float64Array(ND);
   depX = new Float64Array(NDX); exitX = new Float32Array(p.n);
   specB = new Float64Array(NS); specT = new Float64Array(NS);
-  tally = { Edep: 0, Erad: 0, Eout: 0, Eback: 0, Etrans: 0, nB: 0, nT: 0, nA: 0, sumMaxZ: 0 };
+  tally = { Edep: 0, Erad: 0, Eout: 0, Eback: 0, Etrans: 0, nB: 0, nT: 0, nA: 0, sumMaxZ: 0, Ese: 0, seGenerated: 0, seFront: 0, seBack: 0, seAbsorbed: 0, seLimited: 0, seFF: 0, seBB: 0, seFB: 0 };
   var trajs = [], nDone = 0;
   function step(ms) {
    var t0 = Date.now();
    while (nDone < p.n && Date.now() - t0 < ms) {
     var rec = nDone < p.nTraj;
-    track(rec, o); nDone++;
+    pulseF = pulseB = 0; track(rec, o); nDone++;
+    tally.seFF += pulseF * pulseF; tally.seBB += pulseB * pulseB; tally.seFB += pulseF * pulseB;
     tally.sumMaxZ += o.maxz;
     if (o.fate === 1) { tally.nB++; tally.Eback += o.E; specB[Math.min(NS - 1, (o.E / E0 * NS) | 0)]++; }
     else if (o.fate === 2) { exitX[nExit++] = o.x; tally.nT++; tally.Etrans += o.E; specT[Math.min(NS - 1, (o.E / E0 * NS) | 0)]++; }
@@ -360,7 +478,7 @@ function createSim(p) {
     E0: E0, Ecut: Ecut, n: nDone, nReq: p.n, fov: p.fov || 0, thick: T, tilt: p.tilt, matKey: p.matKey,
     R: M.R, S0col: M.S0col, S0rad: M.S0rad, lam0: M.lam0,
     Zg: Zg, Xg: Xg, NX: NX, NZ: NZ, ND: ND, NS: NS,
-    map: map, dep: dep, depX: depX, NDX: NDX, exitX: exitX.slice(0, nExit), specB: specB, specT: specT, tally: tally, trajs: trajs
+    se: SE, seTrajs: seTr, map: map, dep: dep, depX: depX, NDX: NDX, exitX: exitX.slice(0, nExit), specB: specB, specT: specT, tally: tally, trajs: trajs
   }; }
   return { step: step, result: result, done: function () { return nDone; } };
 }
@@ -371,16 +489,16 @@ if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof modul
   self.onmessage = function (ev) {
     var m = ev.data;
     if (m.cmd === 'stop') { stopReq = true; return; }
-    var p = m.p || m; stopReq = false; sim = createSim(p);
+    var p = m.p || m; stopReq = false; sim = m.cmd === 'sweep' ? createSweep(p) : createSim(p);
     (function tick() {
       var fin = sim.step(150);
       if (fin || stopReq) { self.postMessage({ type: 'done', res: sim.result() }); return; }
-      self.postMessage({ type: 'progress', done: sim.done(), total: p.n });
+      self.postMessage({ type: 'progress', done: sim.done(), total: p.n * (p.thicknesses ? p.thicknesses.length : 1) });
       setTimeout(tick, 0);
     })();
   };
 }
-if (typeof module !== 'undefined') module.exports = { simulate: simulate, createSim: createSim, buildModel: buildModel };
+if (typeof module !== 'undefined') module.exports = { simulate: simulate, createSim: createSim, buildModel: buildModel, createSweep: createSweep, secondaryConfig: secondaryConfig, secondarySummary: secondarySummary };
 </script><script>
 (function(){
 const MATS = {
@@ -430,10 +548,15 @@ $('modeSeg').onclick=e=>{const b=e.target.closest('button'); if(!b) return; st.m
 /* ---------- worker ---------- */
 const SRC=document.getElementById('engineSrc').textContent;
 function makeWorker(){ try{ return new Worker(URL.createObjectURL(new Blob([SRC],{type:'text/javascript'}))); }catch(e){ return null; } }
+const ENGINE = new Function(SRC + ';return {secondaryConfig,secondarySummary,createSweep,createSim};')();
+function secondaryParams(){
+  for(const id of ['seCreation','seScale','seElastic','seLoss','seBarrier']) if(!$(id).checkValidity()||$(id).value==='') throw new Error('Check secondary model inputs.');
+  return ENGINE.secondaryConfig({enabled:$('seEnabled').checked,creationEV:+$('seCreation').value,energyScaleEV:+$('seScale').value,elasticNm:+$('seElastic').value,lossLengthNm:+$('seLoss').value,barrierEV:+$('seBarrier').value});
+}
 function params(){ const m=MATS[st.mat]; let thick=0;
   if(st.geo==='film'){ const v=parseFloat($('tNum').value); const f={nm:1e-7,'µm':1e-4,mm:0.1}[$('tUnit').value]; thick=v>0?v*f:1e-5; }
   let fov=0; if(st.fov==='fixed'){ const v=parseFloat($('fovNum').value); const f={nm:1e-7,'µm':1e-4,mm:0.1}[$('fovUnit').value]; fov=v>0?v*f:0; }
-  const n=COUNTS[$('nEl').value]; return {mat:m,matKey:st.mat,E0:st.E,Ecut:Math.max(0.05,0.002*st.E),thick,tilt:+$('tilt').value,n,nTraj:Math.min(n,+$('nTr').value),fov}; }
+  const n=COUNTS[$('nEl').value], se=secondaryParams(); return {mat:m,matKey:st.mat,E0:st.E,Ecut:se.enabled?0.05:Math.max(0.05,0.002*st.E),se,thick,tilt:+$('tilt').value,n,nTraj:Math.min(n,+$('nTr').value),fov}; }
 st.fov='auto';
 function syncFov(){ [...$('fovSeg').children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.f===st.fov)); $('fovRow').hidden=$('fovHint').hidden=st.fov!=='fixed';
   try{ localStorage.setItem('fov',JSON.stringify({m:st.fov,v:$('fovNum').value,u:$('fovUnit').value})); }catch(e){} }
@@ -442,8 +565,8 @@ $('fovNum').onchange=$('fovUnit').onchange=syncFov;
 try{ const f=JSON.parse(localStorage.getItem('fov')||'null'); if(f){ st.fov=f.m==='fixed'?'fixed':'auto'; if(parseFloat(f.v)>0) $('fovNum').value=f.v; if(['nm','µm','mm'].includes(f.u)) $('fovUnit').value=f.u; } }catch(e){}
 syncFov();
 function run(){
-  if(st.running){ if(st.worker){ st.worker.postMessage({cmd:'stop'}); $('status').textContent='Stopping… finishing the current electron.'; } return; }
-  const p=params(); st.running=true; $('run').textContent='Stop and show results'; $('bar').style.width='0%';
+  if(st.running){ st.stopReq=true; if(st.worker) st.worker.postMessage({cmd:'stop'}); $('status').textContent='Stopping… finishing the current electron.'; return; }
+  let p; try{p=params();}catch(e){$('status').textContent=e.message;return;} $('swRun').disabled=true; st.stopReq=false; st.running=true; $('run').textContent='Stop and show results'; $('bar').style.width='0%';
   $('status').textContent=`Tracking ${p.n.toLocaleString('en-US')} electrons…`; const t0=performance.now();
   const done=res=>{ st.res=res; drawAll(); const secs=((performance.now()-t0)/1000).toFixed(1);
     finish(res.n<res.nReq?`Stopped after ${res.n.toLocaleString('en-US')} of ${res.nReq.toLocaleString('en-US')} electrons (${secs} s).`:`${res.n.toLocaleString('en-US')} electrons in ${secs} s.`); };
@@ -453,9 +576,9 @@ function run(){
       else { w.terminate(); st.worker=null; if(d.res.n>0) done(d.res); else finish('Stopped before any electrons finished.'); } };
     w.onerror=()=>{ w.terminate(); st.worker=null; finish('The simulation failed to start. Reload the page and try again.'); };
     w.postMessage({cmd:'start',p});
-  } else { setTimeout(()=>{ const sim=new Function(SRC+';return simulate;')(); done(sim(p)); },30); }
+  } else { const sim=ENGINE.createSim(p); const tick=()=>{if(st.stopReq||sim.step(40)){if(sim.done())done(sim.result());else finish('Stopped before any electrons finished.');return;} $('status').textContent=`Tracking ${sim.done()} / ${p.n} electrons…`;setTimeout(tick,0);};setTimeout(tick,0); }
 }
-function finish(msg){ st.running=false; $('run').textContent='Run simulation'; $('bar').style.width='100%'; $('status').textContent=msg; }
+function finish(msg){ $('swRun').disabled=false; st.running=false; $('run').textContent='Run simulation'; $('bar').style.width='100%'; $('status').textContent=msg; }
 $('run').onclick=run;
 
 /* ---------- colour ---------- */
@@ -652,6 +775,12 @@ function drawView(cv){
   drawContours(ctx,R,X,Z);
   ctx.restore();
   // scale bar
+  if(R.se.enabled && st.mode!=='dose'){
+    ctx.save();ctx.strokeStyle='#45d6bf';ctx.lineWidth=1;ctx.globalAlpha=.7;
+    for(const tr of R.seTrajs){ctx.beginPath();for(let i=0;i<tr.p.length;i+=3){const xx=X(tr.p[i]),zz=Z(tr.p[i+1]);i?ctx.lineTo(xx,zz):ctx.moveTo(xx,zz);}ctx.stroke();}
+    ctx.restore();
+    if(!cv){const span=document.createElement('span');span.textContent='teal: SE packets (weighted)';lg.appendChild(span);}
+  }
   const target=(w-ml-mr)*0.18/sc*L.f; const t2=ticks(0,target,1); const bar=t2.step; const bpx=bar/L.f*sc;
   const by=Z(0)-9, bx=w-mr-bpx; ctx.strokeStyle='#E8EEF6'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(bx,by); ctx.lineTo(bx+bpx,by); ctx.stroke();
   ctx.fillStyle='#E8EEF6'; ctx.textAlign='center'; ctx.textBaseline='bottom'; ctx.font='11px "JetBrains Mono", ui-monospace, monospace'; ctx.fillText(sig(bar)+' '+L.u,bx+bpx/2,by-4);
@@ -665,7 +794,7 @@ function chart(c,o){
   const {ctx,w,h}=fitCanvas(c); ctx.clearRect(0,0,w,h);
   const ink=css('--ink'),mut=css('--muted'),line=css('--line');
   const ml=58,mr=12,mt=10,mb=38, pw=w-ml-mr, ph=h-mt-mb;
-  let ymax=0; o.series.forEach(s=>s.y.forEach(v=>{if(v>ymax)ymax=v;}));
+  let ymax=0; o.series.forEach(s=>s.y.forEach((v,i)=>{const top=v+(s.err?s.err[i]||0:0);if(top>ymax)ymax=top;}));
   if(ymax<=0) ymax=1;
   const yt=ticks(0,ymax*1.08,4), ytop=yt.v[yt.v.length-1]<ymax?yt.v[yt.v.length-1]+yt.step:yt.v[yt.v.length-1];
   const X=x=>ml+(x-o.xmin)/(o.xmax-o.xmin)*pw, Y=y=>mt+ph-(y/ytop)*ph;
@@ -680,7 +809,8 @@ function chart(c,o){
   (o.marks||[]).forEach(mk=>{ if(mk.x<o.xmin||mk.x>o.xmax) return; ctx.setLineDash([4,4]); ctx.strokeStyle=mut; ctx.beginPath(); ctx.moveTo(X(mk.x),mt); ctx.lineTo(X(mk.x),mt+ph); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle=ink; ctx.textAlign=X(mk.x)>ml+pw*.8?'right':'left'; ctx.textBaseline='top'; ctx.fillText(mk.label,X(mk.x)+(ctx.textAlign==='right'?-5:5),mt+2); });
   o.series.forEach(s=>{ if(!s.y.some(v=>v>0)) return; ctx.beginPath(); ctx.moveTo(X(s.x[0]),Y(0)); s.x.forEach((x,i)=>ctx.lineTo(X(x),Y(s.y[i]))); ctx.lineTo(X(s.x[s.x.length-1]),Y(0)); ctx.closePath();
     ctx.fillStyle=s.color; ctx.globalAlpha=.16; ctx.fill(); ctx.globalAlpha=1;
-    ctx.beginPath(); s.x.forEach((x,i)=>i?ctx.lineTo(X(x),Y(s.y[i])):ctx.moveTo(X(x),Y(s.y[i]))); ctx.strokeStyle=s.color; ctx.lineWidth=1.8; ctx.stroke(); });
+    ctx.beginPath(); s.x.forEach((x,i)=>i?ctx.lineTo(X(x),Y(s.y[i])):ctx.moveTo(X(x),Y(s.y[i]))); ctx.strokeStyle=s.color; ctx.lineWidth=1.8; ctx.stroke();
+    if(s.err) s.x.forEach((x,i)=>{const y=s.y[i],err=s.err[i]||0;ctx.beginPath();ctx.moveTo(X(x),Y(Math.max(0,y-err)));ctx.lineTo(X(x),Y(y+err));ctx.moveTo(X(x)-3,Y(y+err));ctx.lineTo(X(x)+3,Y(y+err));ctx.moveTo(X(x)-3,Y(Math.max(0,y-err)));ctx.lineTo(X(x)+3,Y(Math.max(0,y-err)));ctx.stroke();}); });
   let lx=w-mr-6; ctx.textAlign='right'; ctx.textBaseline='top';
   o.series.filter(s=>s.name).slice().reverse().forEach(s=>{ ctx.fillStyle=ink; ctx.fillText(s.name,lx,mt+4); const tw=ctx.measureText(s.name).width; ctx.fillStyle=s.color; ctx.fillRect(lx-tw-14,mt+7,9,3); lx-=tw+28; });
   if(o.empty){ ctx.fillStyle=mut; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(o.empty,ml+pw/2,mt+ph/2); }
@@ -746,13 +876,16 @@ function drawStats(){
     ['Stopping power',sig((R.S0col+R.S0rad)/1e4),'keV/µm',`${sig((R.S0col)/m.rho/1000)} col + ${sig(R.S0rad/m.rho/1000)} rad MeV·cm²/g`],
     ['Elastic mean free path',...fmtL(R.lam0).split(' '),`at ${fmtE(R.E0)}`]
   ];
+  if(R.se.enabled){ for(const [label,f,b] of [['SE front',1,0],['SE back',0,1]]){const v=ENGINE.secondarySummary(R,f,b); tiles.push([label,sig(v.yield),'e⁻ / incident e⁻',`± ${v.sem===null?'—':sig(v.sem)} standard error`]);} tiles.push(['SE escaped energy',pct(T.Ese/E0n),'%','included in the energy balance']); }
   $('stats').innerHTML=tiles.map(t=>`<div class="stat"><span class="k">${t[0]}</span><span class="v">${t[1]}<small>${t[2]}</small></span><span class="d">${t[3]}</span></div>`).join('');
 }
 function drawAll(){ ctInfo(); drawView(); drawStats(); drawCharts(); }
 
 /* ---------- CSV ---------- */
 function csv(){ const R=st.res; if(!R) return ''; const m=MATS[R.matKey], bw=R.Zg/R.ND, T=R.tally;
-  let s=`# Electron Beam Monte Carlo\n# material,${m.name}\n# E0_keV,${R.E0}\n# thickness_cm,${R.thick||'bulk'}\n# tilt_deg,${R.tilt}\n# electrons,${R.n}\n# backscatter_eta,${T.nB/R.n}\n# transmitted,${T.nT/R.n}\n# deposited_fraction,${T.Edep/R.E0/R.n}\n# CSDA_range_cm,${R.R}\n# ${R.thick>0?'lateral_FWHM_cm':'lateral_width50_cm'},${(lateral(R)||{}).v||''}\n${(()=>{ const {lev}=contourData(R); return CLEV.map(p=>`# contour_${p}pct_depth_cm,${lev[p]?lev[p].depth:''}\n# contour_${p}pct_width_cm,${lev[p]?lev[p].width:''}\n`).join(''); })()}\ndepth_cm,keV_per_electron_per_cm\n`;
+  let s=`# Electron Beam Monte Carlo\n# material,${m.name}\n# E0_keV,${R.E0}\n# thickness_cm,${R.thick||'bulk'}\n# tilt_deg,${R.tilt}\n# electrons,${R.n}\n# backscatter_eta,${T.nB/R.n}\n# transmitted,${T.nT/R.n}\n# deposited_fraction,${T.Edep/R.E0/R.n}\n# CSDA_range_cm,${R.R}\n# ${R.thick>0?'lateral_FWHM_cm':'lateral_width50_cm'},${(lateral(R)||{}).v||''}\n${(()=>{ const {lev}=contourData(R); return CLEV.map(p=>`# contour_${p}pct_depth_cm,${lev[p]?lev[p].depth:''}\n# contour_${p}pct_width_cm,${lev[p]?lev[p].width:''}\n`).join(''); })()}`;
+  if(R.se.enabled) s+='# secondary_model,'+JSON.stringify(R.se).replaceAll(',', ';')+'\n# SE_front_per_incident,'+T.seFront/R.n+'\n# SE_back_per_incident,'+T.seBack/R.n+'\n# SE_front_sem,'+ENGINE.secondarySummary(R,1,0).sem+'\n# SE_back_sem,'+ENGINE.secondarySummary(R,0,1).sem+'\n# SE_escaped_energy_keV,'+T.Ese+'\n';
+  s+='\ndepth_cm,keV_per_electron_per_cm\n';
   for(let i=0;i<R.ND;i++) s+=`${((i+.5)*bw).toExponential(5)},${(R.dep[i]/R.n/bw).toExponential(5)}\n`;
   s+=`\nE_over_E0,backscattered_per_electron,transmitted_per_electron\n`;
   for(let i=0;i<R.NS;i++) s+=`${((i+.5)/R.NS).toFixed(4)},${R.specB[i]/R.n},${R.specT[i]/R.n}\n`;
@@ -760,6 +893,50 @@ function csv(){ const R=st.res; if(!R) return ''; const m=MATS[R.matKey], bw=R.Z
 $('copy').onclick=()=>{ const s=csv(); if(!s) return; const box=$('csvBox');
   const fb=()=>{ box.hidden=false; box.value=s; box.focus(); box.select(); $('copy').textContent='Select the text below and copy'; };
   try{ navigator.clipboard.writeText(s).then(()=>{ $('copy').textContent='Copied'; setTimeout(()=>$('copy').textContent='Copy results as CSV',1600); },fb); }catch(e){ fb(); } };
+
+/* ---------- thin-film thickness module ---------- */
+let sweepResult=null, sweepStop=false;
+function collection(){
+  for(const id of ['swFront','swBack']) if(!$(id).checkValidity()||$(id).value==='') throw new Error('Collection fractions must be between 0 and 1.');
+  return [+$('swFront').value,+$('swBack').value];
+}
+function sweepRows(){return sweepResult?[...sweepResult.rows,...(sweepResult.partial?[sweepResult.partial]:[])]:[];}
+function drawSweep(){
+  const rows=sweepRows(); let f,b;try{[f,b]=collection();}catch(e){$('swStatus').textContent=e.message;return;}
+  const series=[[1,0,css('--back'),'front'],[0,1,css('--trans'),'back'],[f,b,css('--accent'),'collected']].map(([a,b,color,name])=>({x:rows.map(r=>r.thickness*1e7),y:rows.map(r=>ENGINE.secondarySummary(r,a,b).yield),err:rows.map(r=>ENGINE.secondarySummary(r,a,b).sem),color,name}));
+  const x=series[0].x;
+  chart($('swChart'),{series,xmin:x.length?x[0]:0,xmax:x.length?Math.max(x[0]+1,x[x.length-1]):500,xlabel:'normal film thickness (nm)',ylabel:'SE / incident e⁻',empty:rows.length?'':'Run a thickness sweep to plot emission'});
+  const cell=(r,a,b)=>{const v=ENGINE.secondarySummary(r,a,b);return `${sig(v.yield,4)} ± ${v.sem===null?'—':sig(v.sem,2)}`;};
+  $('swTable').querySelector('tbody').innerHTML=rows.map(r=>`<tr><td>${sig(r.thickness*1e7,5)}${r===sweepResult.partial?' (partial)':''}</td><td>${r.n}</td><td>${cell(r,1,0)}</td><td>${cell(r,0,1)}</td><td>${cell(r,f,b)}</td></tr>`).join('');
+  $('swCSV').disabled=!rows.length;
+}
+for(const id of ['swFront','swBack']) $(id).oninput=()=>drawSweep();
+$('swRun').onclick=()=>{
+  if(st.running){sweepStop=true;if(st.worker)st.worker.postMessage({cmd:'stop'});$('swStatus').textContent='Stopping after the current electron…';return;}
+  let p;
+  try{
+    for(const id of ['swMin','swMax','swPoints','swSeed','swTilt']) if(!$(id).checkValidity()||$(id).value==='') throw new Error('Check thickness range, points (2–100), beam angle (0–80°) and integer seed.');
+    collection();const min=+$('swMin').value,max=+$('swMax').value,count=+$('swPoints').value;
+    if(!(max>min))throw new Error('Maximum thickness must exceed minimum thickness.');
+    const log=$('swSpacing').value==='log';p=params();p.tilt=+$('swTilt').value;p.se.enabled=true;p.Ecut=.05;
+    p.thicknesses=Array.from({length:count},(_,i)=>(log?min*(max/min)**(i/(count-1)):min+(max-min)*i/(count-1))*1e-7);p.seed=+$('swSeed').value;
+  }catch(e){$('swStatus').textContent=e.message;return;}
+  sweepResult=null;drawSweep();st.running=true;sweepStop=false;$('run').disabled=true;$('swRun').textContent='Stop sweep';$('swStatus').textContent='Running thickness sweep…';
+  const done=r=>{sweepResult=r;drawSweep();st.running=false;st.worker=null;$('run').disabled=false;$('swRun').textContent='Run thickness sweep';const rows=sweepRows();$('swStatus').textContent=`${sweepStop?'Stopped':'Completed'}: ${rows.length} of ${p.thicknesses.length} thicknesses, ${rows.reduce((n,r)=>n+r.n,0).toLocaleString()} histories. ${MATS[p.matKey].name} · ${fmtE(p.E0)} · tilt ${p.tilt}°. Curves use the settings captured at run start.`;};
+  const fail=e=>{st.running=false;st.worker=null;$('run').disabled=false;$('swRun').textContent='Run thickness sweep';$('swStatus').textContent='Sweep failed: '+e.message;};
+  const w=makeWorker();
+  if(w){st.worker=w;w.onmessage=ev=>{const d=ev.data;if(d.type==='progress')$('swStatus').textContent=`Tracking ${d.done.toLocaleString()} / ${d.total.toLocaleString()} incident electrons…`;else{w.terminate();done(d.res);}};w.onerror=e=>{w.terminate();fail(e);};w.postMessage({cmd:'sweep',p});}
+  else{let sim;try{sim=ENGINE.createSweep(p);}catch(e){fail(e);return;}const tick=()=>{try{if(sweepStop||sim.step(40)){done(sim.result());return;}$('swStatus').textContent=`Tracking ${sim.done().toLocaleString()} incident electrons…`;setTimeout(tick,0);}catch(e){fail(e);}};setTimeout(tick,0);}
+};
+$('swCSV').onclick=()=>{
+  const rows=sweepRows();if(!rows.length)return;let f,b;try{[f,b]=collection();}catch(e){$('swStatus').textContent=e.message;return;}
+  const p=sweepResult.params;
+  let csv=`# CRIM thin-film secondary emission; effective weighted-packet model\n# material,${MATS[p.matKey].name}\n# beam_keV,${p.E0}\n# primary_cutoff_keV,${p.Ecut}\n# tilt_deg,${p.tilt}\n# seed,${p.seed}\n# requested_histories_per_thickness,${p.n}\n# front_collection,${f}\n# back_collection,${b}\n`;
+  for(const [k,v] of Object.entries(sweepResult.se))csv+=`# SE_${k},${v}\n`;
+  csv+='thickness_nm,histories,partial,front_yield,front_sem,back_yield,back_sem,collected_yield,collected_sem,primary_backscatter,primary_transmitted,SE_escaped_keV_per_incident,energy_balance_fraction,limited_SE_weight\n';
+  for(const r of rows){const a=ENGINE.secondarySummary(r,1,0),bb=ENGINE.secondarySummary(r,0,1),c=ENGINE.secondarySummary(r,f,b),t=r.tally;csv += [r.thickness*1e7,r.n,r===sweepResult.partial,a.yield,a.sem??'',bb.yield,bb.sem??'',c.yield,c.sem??'',t.nB/r.n,t.nT/r.n,t.Ese/r.n,(t.Edep+t.Erad+t.Eback+t.Etrans+t.Ese)/(p.E0*r.n),t.seLimited].join(',')+'\n';}
+  saveFile('electron-thickness-sweep.csv',new Blob([csv],{type:'text/csv;charset=utf-8'}));
+};
 
 /* ---------- init ---------- */
 let QP; try{ QP=new URLSearchParams(location.search); }catch(e){ QP=new URLSearchParams(''); }
@@ -772,10 +949,10 @@ if(qa>=0&&qa<=80){ $('tilt').value=Math.round(qa); $('tiltOut').textContent=Math
 if(window.parent!==window){ let lastH=0; const post=()=>{ const h=Math.ceil(document.documentElement.scrollHeight); if(Math.abs(h-lastH)>2){ lastH=h; try{ window.parent.postMessage({type:'electron-mc-height',height:h},'*'); }catch(e){} } };
   try{ new ResizeObserver(post).observe(document.body); }catch(e){} window.addEventListener('load',post); setInterval(post,1500); post(); }
 syncMat(); $('nOut').textContent=COUNTS[$('nEl').value].toLocaleString('en-US'); $('trOut').textContent=$('nTr').value;
-let rq=0; const redraw=()=>{ cancelAnimationFrame(rq); rq=requestAnimationFrame(()=>{ drawView(); drawCharts(); }); };
+let rq=0; const redraw=()=>{ cancelAnimationFrame(rq); rq=requestAnimationFrame(()=>{ drawView(); drawCharts(); drawSweep(); }); };
 new ResizeObserver(redraw).observe($('view')); window.addEventListener('resize',redraw);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',redraw);
 new MutationObserver(redraw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
-ctInfo(); drawView(); run();
+ctInfo(); drawView(); if(QP.get('module')==='thickness'){ $('seEnabled').checked=true; $('geoSeg').querySelector('[data-g=film]').click(); drawSweep(); $('thicknessModule').scrollIntoView(); } else run();
 })();
 </script></body></html>
