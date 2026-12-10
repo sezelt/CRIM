@@ -162,14 +162,13 @@ textarea.fallback{width:100%;height:120px;font-family:var(--f-mono);font-size:11
 
   <div class="field">
     <label class="lab"><input type="checkbox" id="seEnabled"> Track secondary electrons</label>
-    <details><summary>Secondary model parameters</summary>
-      <p class="hint">Illustrative effective parameters shared by both surfaces. Calibrate for the material and surface condition.</p>
-      <label class="lab" for="seCreation">Energy per generated SE (eV)</label><input id="seCreation" type="number" value="50" min="50" max="10000" step="any">
-      <label class="lab" for="seScale">Internal energy scale (eV)</label><input id="seScale" type="number" value="4" min="0.1" max="50" step="any">
-      <label class="lab" for="seElastic">Elastic mean free path (nm)</label><input id="seElastic" type="number" value="1" min="0.1" max="1000" step="any">
-      <label class="lab" for="seLoss">Inelastic loss length (nm)</label><input id="seLoss" type="number" value="3" min="0.1" max="1000" step="any">
-      <label class="lab" for="seBarrier">Surface barrier (eV)</label><input id="seBarrier" type="number" value="4.5" min="0" max="49.9" step="any">
+    <details><summary>Secondary model and sources</summary>
+      <p class="hint" id="seModelInfo"></p>
+      <label class="lab" for="seResolution">Numerical quadrature</label>
+      <select id="seResolution"><option value="16">Coarse (16 bins)</option><option value="32" selected>Standard (32 bins)</option><option value="64">Fine (64 bins)</option></select>
+      <p class="hint">Cu/Ag/Au: Luo–Joy (1988), Eqs. 4–5, 11–16; Luo, Zhang &amp; Wu (1987), Appendices I–II. Si: separately sourced dielectric extension, not a metal parameter substitution. <a href="docs/secondary-electrons.md">Equations, parameter tables and model limits</a>.</p>
     </details>
+    <p class="hint">Supported SE targets: Cu, Ag, Au and Si. Primary-only transport remains available for all targets.</p>
     <p class="hint">Front = beam-entry surface (z = 0); back = exit surface (z = thickness). SE are separate from primary backscatter and transmission.</p>
   </div>
   <div class="field">
@@ -205,7 +204,7 @@ textarea.fallback{width:100%;height:120px;font-family:var(--f-mono);font-size:11
 
   <section class="card" id="thicknessModule" aria-labelledby="thicknessTitle">
     <h2 id="thicknessTitle">Thin-film thickness module <span>front and back secondary emission</span></h2>
-    <p class="hint">Sweep normal thickness using the beam direction below and the material, beam energy, electron count and secondary parameters in the sidebar. Generation and tracking are always enabled here. The beam enters the front surface; 0° is normal incidence and the default is 35°. ± values are one standard error across incident histories.</p>
+    <p class="hint">Sweep normal thickness using the beam direction below and the material, beam energy, electron count and secondary quadrature setting in the sidebar. Generation and tracking are always enabled here. The beam enters the front surface; 0° is normal incidence and the default is 35°. ± values are one standard error across incident histories.</p>
     <div class="sweep-inputs">
       <label>Beam angle from film normal (°)<input id="swTilt" type="number" min="0" max="80" value="35" step="any"></label>
       <label>Minimum (nm)<input id="swMin" type="number" min="0.1" max="1000000" value="5" step="any"></label>
@@ -220,10 +219,10 @@ textarea.fallback{width:100%;height:120px;font-family:var(--f-mono);font-size:11
     <p class="hint" id="swStatus" role="status" aria-live="polite">Ready. Collection fractions form an illustrative detector signal: f × front + b × back.</p>
     <canvas id="swChart" aria-label="Front and back secondary electron yields and collected signal versus film thickness"></canvas>
     <div style="overflow-x:auto"><table id="swTable"><caption>Secondary electrons per incident electron</caption><thead><tr><th>Thickness (nm)</th><th>Histories</th><th>Front ± SE</th><th>Back ± SE</th><th>Collected ± SE</th></tr></thead><tbody></tbody></table></div>
-    <p class="hint"><b>Calibration required.</b> This is an effective generation/transport model, with no fitted material SE data or detector fields. Collection fractions are constant efficiencies, not TLD/ICE simulations. Multiple thicknesses can give the same signal; a curve alone does not establish a unique thickness. Conlan et al. calibrated detector greyscale against EELS: <a href="https://doi.org/10.1111/jmi.12852" target="_blank" rel="noopener">Direct measurement of TEM lamella thickness in FIB-SEM</a>. Thickness here is in nm, not EELS t/λ.</p>
+    <p class="hint"><b>Model scope.</b> Cu/Ag/Au use a finite-film adaptation of the Luo–Joy electron–electron hybrid model. Silicon uses a separately labeled single-pole dielectric extension. These implementations have numerical checks, not an experimental thickness calibration. Al and other materials are unavailable for SE sweeps. <a href="docs/secondary-electrons.md">Read equations, parameter sources and approximations</a>. Collection fractions are constant efficiencies, not TLD/ICE simulations. Multiple thicknesses can give the same signal; a curve alone does not establish a unique thickness. Conlan et al. calibrated detector greyscale against EELS: <a href="https://doi.org/10.1111/jmi.12852" target="_blank" rel="noopener">Direct measurement of TEM lamella thickness in FIB-SEM</a>. Thickness here is in nm, not EELS t/λ.</p>
   </section>
   <div class="foot">
-    <p><b>Model limits.</b> Energy loss is continuous (no straggling, no explicit plasmon or core-loss events), so the transmitted spectrum width comes only from path-length variation. Screened Rutherford overestimates backscatter for heavy elements at low keV by ~10% compared with Mott cross sections. Bremsstrahlung energy is assumed to escape the sample. Below ~1 keV the Joy–Luo stopping power and the CSDA picture are approximate. Primary tracking stops at max(50 eV, 0.2% of E₀), or 50 eV with SE enabled. The optional effective SE model uses weighted packets, an internal gamma energy distribution capped at 50 eV, isotropic elastic scattering, exponential inelastic absorption and a planar normal-energy barrier. Its adjustable parameters are illustrative, not material-specific predictions. Cascade multiplication is folded into the energy-per-SE parameter; charging, surface chemistry, detector fields and SE from chamber surfaces are omitted.</p>
+    <p><b>Model limits.</b> With SE off, primary transport uses screened Rutherford scattering and continuous stopping. With SE on, resolved ionization events and cascades are explicit; their first energy-loss moment is removed from continuous stopping to avoid double counting. Primary tracking stops at 10 eV. SE means emitted energy ≤50 eV; faster generated electrons are tallied separately. Low-energy angular transport uses Luo–Joy’s statistical 45° projection, not individual elastic collisions. The metal paper reports 1–28 keV; 0.1–1 keV and the silicon extension require independent validation. Charging, oxide layers, detector fields, phonons and Auger relaxation are omitted. <a href="docs/secondary-electrons.md">Full model and parameter provenance</a>.</p>
     <button class="copy" id="copy" type="button">Copy results as CSV</button>
   </div>
   <textarea class="fallback" id="csvBox" hidden aria-label="Results CSV"></textarea>
@@ -234,7 +233,17 @@ textarea.fallback{width:100%;height:120px;font-family:var(--f-mono);font-size:11
 /* Electron transport Monte Carlo engine (runs inside a Web Worker). */
 var NA = 6.02214076e23, MC2 = 510.99895; // keV
 var ELEM = { H:[1,1.008], C:[6,12.011], N:[7,14.007], O:[8,15.999], Si:[14,28.0855],
-  Fe:[26,55.845], Ge:[32,72.630], Cd:[48,112.414], Te:[52,127.60], Au:[79,196.967] };
+  Fe:[26,55.845], Ge:[32,72.630], Cd:[48,112.414], Te:[52,127.60], Cu:[29,63.546], Ag:[47,107.8682], Au:[79,196.967] };
+function seededRandom(initialSeed){
+  var seed=initialSeed>>>0;
+  return function(){
+    // Mulberry32 requires UINT32 state. Unbounded addition loses integer bits
+    // after ~4.9 million draws and biases long electron histories.
+    seed=(seed+0x6D2B79F5)>>>0;
+    var a=seed;a=Math.imul(a^a>>>15,a|1);a^=a+Math.imul(a^a>>>7,a|61);
+    return ((a^a>>>14)>>>0)/4294967296;
+  };
+}
 
 function buildModel(mat, E0, Ecut) {
   var els = Object.keys(mat.comp).map(function (k) {
@@ -284,22 +293,216 @@ function buildModel(mat, E0, Ecut) {
     S0col: s0[0], S0rad: s0[1], lam0: l0, ZA: ZA };
 }
 
-function secondaryConfig(input) {
-  var s = Object.assign({ enabled: false, creationEV: 50, energyScaleEV: 4, elasticNm: 1, lossLengthNm: 3, barrierEV: 4.5 }, input);
-  ['creationEV', 'energyScaleEV', 'elasticNm', 'lossLengthNm'].forEach(function (k) { if (!Number.isFinite(s[k]) || s[k] <= 0) throw new Error('Invalid secondary parameter: ' + k); });
-  if (s.creationEV < 50 || s.energyScaleEV > 50 || !Number.isFinite(s.barrierEV) || s.barrierEV < 0 || s.barrierEV >= 50) throw new Error('Require creation energy ≥50 eV, energy scale ≤50 eV and barrier 0–<50 eV.');
-  return s;
+// Luo & Joy (1988), Scanning Microscopy 2, 1901–1915: Eqs. 4,5,11–16.
+// Parameter provenance, energy references and all extensions: docs/secondary-electrons.md.
+var LJ_DATA = {
+  Cu: { fermiEV: 7.00, workFunctionEV: 4.65, valence: 11,
+    core: [[8979,2],[1096.7,2],[952.3,2],[932.7,4],[122.5,2],[77.3,2],[75.1,4]] },
+  Ag: { fermiEV: 5.49, workFunctionEV: 4.26, valence: 11,
+    core: [[25514,2],[3806,2],[3524,2],[3351,4],[719,2],[603.8,2],[573,4],[374,4],[368.3,6],[97,2],[63.7,2],[58.3,4]] },
+  Au: { fermiEV: 5.53, workFunctionEV: 5.10, valence: 11,
+    core: [[80725,2],[14353,2],[13734,2],[11919,4],[3425,2],[3148,2],[2743,4],[2291,4],[2206,6],[762.1,2],[642.7,2],[546.3,4],[353.2,4],[335.1,6],[87.6,6],[84,8],[107.2,2],[74.2,2],[57.2,4]] },
+  Si: { gapEV: 1.12, affinityEV: 4.05, valenceWidthEV: 12, oscillatorEV2: 256.4, dampingEV: 3.8, plasmonEV: 16.8, dispersion: 0.5,
+    core: [[1839,2],[149.7,2],[99.82,2],[99.42,4]] }
+};
+var COULOMB_EV_NM = 1.439964548, BOHR_NM = 0.0529177210544, HBAR2_2M = 0.0380998211615;
+function ljFreeDCS(incidentEV, transferEV) { // Eq. 4, nm²/eV per valence/d electron
+  return incidentEV > transferEV && transferEV > 0 ? Math.PI * COULOMB_EV_NM * COULOMB_EV_NM / (incidentEV * transferEV * transferEV) : 0;
 }
+function ljCoreDCS(incidentEV, transferEV, bindingEV) { // Eq. 5, nm²/eV per core electron
+  var E = incidentEV, d = transferEV, B = bindingEV;
+  if (!(E > d && d >= B && B > 0)) return 0;
+  return Math.PI * COULOMB_EV_NM * COULOMB_EV_NM * B / (E * d * d * d) * Math.pow(E / (E + B), 1.5) *
+    Math.pow(1 - d / E, B / (B + E)) * (d / B * (1 - B / E) + 4 / 3 * Math.log(2.7 + Math.sqrt((E - d) / B)));
+}
+function ljIMFP(excessEV, atomNm) { // Eq. 12: E−EF, NOT energy measured from vacuum
+  return atomNm * (538 / (excessEV * excessEV) + 0.41 * Math.sqrt(atomNm * excessEV));
+}
+function ljEscape(internalEV, barrierEV) { // Eqs. 16, 21–24; hemispheric factor is in transport
+  return internalEV > barrierEV ? 1 - Math.sqrt(barrierEV / internalEV) : 0;
+}
+function surfaceTransmission(internalEV, barrierEV, cosine) {
+  // Brown et al. (2022), Eq.3: quantum step, using the NORMAL kinetic energy.
+  var normal = internalEV * cosine * cosine;
+  if (!(normal > barrierEV)) return 0;
+  var q = Math.sqrt(1 - barrierEV / normal);
+  return 4 * q / ((1 + q) * (1 + q));
+}
+function splitMetalCascade(excessEV, uniform, fermiEV) {
+  // Luo, Zhang & Wu (1987), p.291 and Appendix II, pp.294-295.
+  // Stationary target; BOTH internal-energy daughters continue.
+  var EF=fermiEV || 0,internal=excessEV+EF;
+  var childInternal=Math.sqrt(uniform)*internal,parentInternal=internal-childInternal;
+  var child=Math.max(0,childInternal-EF),parent=Math.max(0,parentInternal-EF);
+  // Unresolved sub-Fermi / target-hole excitation remains in the material.
+  return {child:child,parent:parent,heat:Math.max(0,excessEV-child-parent)};
+}
+function restrictSource(row, stoppingEVPerNm) {
+  // Match the resolved source's first moment to the existing stopping budget.
+  // This is an explicit hybrid closure, not a fitted yield multiplier.
+  var scale = row.hardStopping > 0 ? Math.min(1,stoppingEVPerNm/row.hardStopping) : 1;
+  return { scale: scale, rate: row.hardRate * scale,
+    soft: Math.max(0,stoppingEVPerNm-row.hardStopping*scale) };
+}
+function secondaryDirection(u,v,w,incidentEV,lossEV,random){
+  // He et al. (2018), Eq.14, free-electron Moller secondary angle.
+  var f=lossEV/incidentEV,mu=incidentEV/(MC2*1000);
+  var ct=Math.sqrt(Math.max(0,Math.min(1,f*(2+mu)/(2+mu*f))));
+  var st=Math.sqrt(1-ct*ct),az=2*Math.PI*random(),cp=Math.cos(az),sn=Math.sin(az);
+  if(Math.abs(w)>.99999)return {u:st*cp,v:st*sn,w:w>0?ct:-ct};
+  var q=Math.sqrt(1-w*w);
+  return {u:u*ct+st*(u*w*cp-v*sn)/q,v:v*ct+st*(v*w*cp+u*sn)/q,w:w*ct-st*cp*q};
+}
+function siliconELF(lossEV, qNm, data) { // Cushing et al. (2018), Eqs. 3–4
+  if (lossEV < data.gapEV) return 0;
+  var pole = data.plasmonEV + data.dispersion * HBAR2_2M * qNm * qNm;
+  return data.oscillatorEV2 * data.dampingEV * lossEV / (Math.pow(pole * pole - lossEV * lossEV, 2) + Math.pow(data.dampingEV * lossEV, 2));
+}
+function splitSiliconLoss(event, data, uniform) {
+  // Finite-band uniform e/h sharing: Ramanathan & Kurinsky (2020),
+  // Sec.II.A, uniform case and W=12 eV. Phenomenological CRIM adaptation
+  // to a dielectric loss, not their full charge-yield/phonon simulation.
+  if(event.kind==='dielectric'){
+    var available=Math.max(0,event.loss-data.gapEV);
+    var hole=Math.min(data.valenceWidthEV,available)*uniform;
+    return {child:available-hole,gap:Math.min(data.gapEV,event.loss),hole:hole,coreHole:0};
+  }
+  // XDB semiconductor core bindings are from the VALENCE-band maximum.
+  // Tables already add Eg once; core-hole excitation is the remainder.
+  var binding=event.loss-event.child,gap=Math.min(data.gapEV,binding);
+  return {child:event.child,gap:gap,hole:0,coreHole:binding-gap};
+}
+function siliconDIIMFP(incidentEV, lossEV, data, nq) { // Eq. 5 and kinematic limits; nm⁻¹ eV⁻¹
+  if (!(lossEV >= data.gapEV && lossEV < incidentEV)) return 0;
+  var root = Math.sqrt(incidentEV), finalRoot = Math.sqrt(incidentEV - lossEV);
+  var qlo = lossEV / (root + finalRoot) / Math.sqrt(HBAR2_2M), qhi = (root + finalRoot) / Math.sqrt(HBAR2_2M);
+  // Exact q integral of the SAME single-pole ELF. A fixed log-q grid misses
+  // narrow dispersive resonances at large losses. nq is retained for API
+  // compatibility; resolution still controls the energy/loss grids.
+  // t=p+C*hbar²*q²/(2m), s=w²+i*gamma*w, r=sqrt(s):
+  // integral L dq/q = A/2 Im{[log(t-p)-log(t²-s)/2
+  //                    -p/(2r) log((t-r)/(t+r))]/(p²-s)} at the bounds.
+  var w=lossEV,g=data.dampingEV*w,p=data.plasmonEV,wr=w*w,mag=Math.hypot(wr,g);
+  var a=Math.sqrt((mag+wr)/2),b=g/(2*a),den=(p*p-wr)*(p*p-wr)+g*g;
+  var cr=(p*p-wr)/den,ci=g/den,rr=p*a/(2*mag),ri=-p*b/(2*mag),coef=data.dispersion*HBAR2_2M;
+  function primitive(q){
+    var t=p+coef*q*q,tm=t-a,tp=t+a;
+    var lr=.5*Math.log((tm*tm+b*b)/(tp*tp+b*b)),li=Math.atan2(-b,tm)-Math.atan2(b,tp);
+    var zr=t*t-wr,zrlog=.5*Math.log(zr*zr+g*g),zilog=Math.atan2(-g,zr);
+    var real=Math.log(coef*q*q)-.5*zrlog-(rr*lr-ri*li),imag=-.5*zilog-(rr*li+ri*lr);
+    return cr*imag+ci*real;
+  }
+  return Math.max(0,data.oscillatorEV2/2*(primitive(qhi)-primitive(qlo)))/(Math.PI*BOHR_NM*incidentEV);
+}
+function secondaryConfig(input, mat) {
+  var s = Object.assign({ enabled: false, resolution: 32 }, input);
+  if (![16,32,64].includes(s.resolution)) throw new Error('SE quadrature resolution must be 16, 32 or 64.');
+  // Reject legacy controls instead of silently giving them a new interpretation.
+  ['creationEV','energyScaleEV','elasticNm','lossLengthNm','barrierEV'].forEach(function(k){if(s[k] !== undefined) throw new Error('Obsolete SE parameter: '+k+'. Use the sourced material model.');});
+  if (!s.enabled) return { enabled: false, resolution: s.resolution };
+  var keys = Object.keys(mat && mat.comp || {}), element = keys[0];
+  if (keys.length !== 1 || mat.comp[element] !== 1 || !LJ_DATA[element]) throw new Error('SE models are available for pure Cu, Ag, Au and Si. Other materials require a sourced model.');
+  var data = LJ_DATA[element], silicon = element === 'Si';
+  return { enabled: true, version: silicon ? 'CRIM-SE-3.2-Si' : 'CRIM-SE-4', element: element, model: silicon ? 'Si dielectric finite-valence-band electron/hole sharing + explicit fast transport' : 'Luo–Joy internal-energy free/d source + stationary-target cascade + explicit fast transport',
+    resolution: s.resolution, fermiEV: silicon ? 0 : data.fermiEV, barrierEVAboveReference: silicon ? data.affinityEV : data.workFunctionEV,
+    gapEV: silicon ? data.gapEV : 0, atomNm: Math.cbrt(ELEM[element][1] / (mat.rho * NA)) * 1e7,
+    parameterSources: silicon ? 'Cushing2018:Eqs3-5;RamanathanKurinsky2020:SecIIA-uniform-W12eV;Brown2022:Eq3;He2018:Eq14;COMSOL6.4:SiMaterialConstants;WilliamsXDB:Table1-1-semiconductor-VBM' : 'LuoJoy1988:Eqs4-5,11-15;LuoZhangWu1987:AppendicesI-II;Brown2022:Eq3;He2018:Eq14;Michaelson1977:TableIII;AshcroftMermin1976:Table2.1;WilliamsXDB:Table1-1',
+    materialParameters: JSON.parse(JSON.stringify(data)), sourceCapEV: null,
+    sourceLimit: silicon ? 'dielectric loss < available energy; binary core child <= outgoing parent' : 'binary kinematics: child energy <= outgoing parent energy', fastThresholdEV: 100,
+    coupling: 'resolved first moment limited to existing collisional stopping',
+    surfaceModel: 'quantum step; isotropic-angle average in slow diffusion closure',
+    cascadeModel: silicon ? 'uniform hole energy 0..min(12 eV,w-Eg); child w-Eg-hole; unresolved gap/hole/core energy included in deposition, not prompt heat; no hole relaxation' : '1987 Appendix II: two stationary-target internal-energy daughters E*sqrt(R), E*(1-sqrt(R)); unresolved excitation deposited; below 100 eV' };
+}
+function buildSecondaryModel(config, mat, E0) {
+  var key = JSON.stringify([config,mat.rho,E0]);
+  if (buildSecondaryModel.lastKey === key) return buildSecondaryModel.last;
+  var data = LJ_DATA[config.element], si = config.element === 'Si', nAtom = mat.rho * NA / ELEM[config.element][1] / 1e21;
+  var count = config.resolution * 6, lo = Math.log(Math.min(config.barrierEVAboveReference, 10)), hi = Math.log(E0 * 1000 * 1.001), dl = (hi - lo) / (count - 1);
+  var rows = [], nq = config.resolution;
+  // One-dimensional logarithmic quadrature. Each bin is represented at its geometric midpoint.
+  function add(row, lower, upper, binding, occupancy, kind, incident) {
+    if (!(upper > lower)) return;
+    var escapeEdge=binding+config.barrierEVAboveReference;
+    if(lower<escapeEdge && upper>escapeEdge){
+      add(row,lower,escapeEdge,binding,occupancy,kind,incident);
+      add(row,escapeEdge,upper,binding,occupancy,kind,incident);return;
+    }
+    var dlog = Math.log(upper / lower) / config.resolution;
+    for (var j = 0; j < config.resolution; j++) {
+      var a = lower * Math.exp(j * dlog), b = lower * Math.exp((j + 1) * dlog), loss = Math.sqrt(a * b);
+      var rate = kind === 'dielectric' ? siliconDIIMFP(incident,loss,data,nq) : nAtom * occupancy * (kind === 'free' ? ljFreeDCS(incident,loss) : ljCoreDCS(incident,loss,binding));
+      rate *= b - a; // inverse nm
+      if (rate > 0) row.bins.push({ loss: loss, child: loss - binding, rate: rate, kind: kind,
+        lower:a,upper:b,binding:binding,meanLoss:kind==='free'?a*b*Math.log(b/a)/(b-a):(a+b)/2 });
+    }
+  }
+  for (var i = 0; i < count; i++) {
+    var E = Math.exp(lo + i * dl), row = { energy: E, bins: [], rate: 0, hardRate: 0, hardStopping: 0 };
+    if (si) {
+      // Valence-band-top, one-electron decay closure: loss = gap + child kinetic energy.
+      // Collective dielectric losses are not limited by a slower-child label.
+      // Cushing Eq.5 integrates loss up to available excitation energy.
+      var upper = E, edges=[data.gapEV, data.plasmonEV-data.dampingEV, data.plasmonEV, data.plasmonEV+data.dampingEV, data.plasmonEV+4*data.dampingEV, upper];
+      edges=edges.filter(function(v){return v>=data.gapEV && v<=upper;}).sort(function(a,b){return a-b;});
+      for(var edge=1;edge<edges.length;edge++)add(row,edges[edge-1],edges[edge],data.gapEV,1,'dielectric',E);
+    } else {
+      // L&J Eq. 4: 1 outer s electron + 10 d electrons for Cu, Ag, Au.
+      // Appendix I: transfer is INTERNAL target energy; stored child is w-EF.
+      add(row, data.workFunctionEV+data.fermiEV, E/2, data.fermiEV, data.valence, 'free', E);
+    }
+    data.core.forEach(function(shell) {
+      var binding = shell[0] + (si ? data.gapEV : 0), minChild = si ? 0 : data.workFunctionEV;
+      add(row, binding + minChild, Math.min(E, (E+binding)/2), binding, shell[1], 'core', E);
+    });
+    row.bins.forEach(function(bin) {
+      row.rate += bin.rate; bin.cum = row.rate;
+      if (bin.child > config.barrierEVAboveReference) { row.hardRate += bin.rate; row.hardStopping += bin.rate * bin.meanLoss; }
+      bin.hardCum = row.hardRate;
+    });
+    rows.push(row);
+  }
+  var model = { capEV: null, rows: rows,
+    at: function(E) { return rows[Math.max(0,Math.min(count-1,Math.floor((Math.log(E)-lo)/dl)))]; },
+    sample: function(row, random, hard, availableEV) {
+      // Continuous energies avoid aliasing source-bin centers with the 100 eV
+      // handoff and shell thresholds. Free bins have the exact 1/w² CDF;
+      // other bins use the same piecewise-constant density as their quadrature.
+      function sampled(bin,upper){
+        var r=random(),loss=bin.kind==='free'?1/(1/bin.lower-r*(1/bin.lower-1/upper)):bin.lower+r*(upper-bin.lower);
+        return {loss:loss,child:loss-bin.binding,kind:bin.kind};
+      }
+      if(availableEV !== undefined){
+        var allowed=[],total=0;
+        row.bins.forEach(function(b){
+          if(hard && b.child<=config.barrierEVAboveReference)return;
+          var upper=Math.min(b.upper,availableEV,b.kind==='dielectric'?availableEV:(availableEV+b.binding)/2);
+          if(upper<=b.lower)return;
+          var fraction=b.kind==='free'?(1/b.lower-1/upper)/(1/b.lower-1/b.upper):(upper-b.lower)/(b.upper-b.lower);
+          var rate=b.rate*fraction;total+=rate;allowed.push({bin:b,upper:upper,rate:rate});
+        });
+        var pick=random()*total;
+        for(var k=0;k<allowed.length;k++){pick-=allowed[k].rate;if(pick<=0)return sampled(allowed[k].bin,allowed[k].upper);}return null;
+      }
+      var r = random() * (hard ? row.hardRate : row.rate), bins = row.bins;
+      for (var j = 0; j < bins.length; j++) if ((!hard || bins[j].child > config.barrierEVAboveReference) && r < (hard ? bins[j].hardCum : bins[j].cum)) return sampled(bins[j],bins[j].upper);
+      for (j = bins.length - 1; j >= 0; j--) if (!hard || bins[j].child > config.barrierEVAboveReference) return sampled(bins[j],bins[j].upper);
+      return null;
+    }
+  };
+  buildSecondaryModel.lastKey = key; buildSecondaryModel.last = model;
+  return model;
+}
+
 function secondarySummary(r, front, back) {
   var t = r.tally, n = r.n, sum = front * t.seFront + back * t.seBack;
   var sq = front * front * t.seFF + back * back * t.seBB + 2 * front * back * t.seFB;
   return { yield: n ? sum / n : 0, sem: n > 1 ? Math.sqrt(Math.max(0, sq - sum * sum / n) / (n * (n - 1))) : null };
 }
 function createSweep(p) {
-  p = Object.assign({ tilt: 35 }, p, { Ecut: 0.05 });
+  p = Object.assign({ tilt: 35 }, p, { Ecut: 0.01 });
   if (!Number.isFinite(p.tilt) || p.tilt < 0 || p.tilt > 80) throw new Error('Beam angle must be 0–80 degrees from the film normal.');
   if (!Array.isArray(p.thicknesses) || !p.thicknesses.length || p.thicknesses.length > 100 || p.thicknesses.some(function (t) { return !Number.isFinite(t) || t <= 0; })) throw new Error('Provide 1–100 positive thicknesses in cm.');
-  var se = secondaryConfig(Object.assign({}, p.se, { enabled: true })), rows = [], index = 0, current = null;
+  var se = secondaryConfig(Object.assign({}, p.se, { enabled: true }), p.mat), rows = [], index = 0, current = null;
   function step(ms) {
     if (index >= p.thicknesses.length) return true;
     if (!current) current = createSim(Object.assign({}, p, { thick: p.thicknesses[index], se: se, nTraj: 0, fov: p.thicknesses[index], seed: p.seed === undefined ? undefined : (p.seed + index) >>> 0 }));
@@ -310,9 +513,13 @@ function createSweep(p) {
 }
 function createSim(p) {
   var mat = p.mat, E0 = p.E0, Ecut = p.Ecut, film = p.thick > 0, T = p.thick;
-  var SE = secondaryConfig(p.se);
+  var SE = secondaryConfig(p.se,mat);
+  if(SE.enabled && !(E0 >= 0.1 && E0 <= 28)) throw new Error('SE models are restricted to 0.1–28 keV; the Luo–Joy paper reports 1–28 keV.');
+  if(SE.enabled) Ecut=0.01;
+  var SM = SE.enabled ? buildSecondaryModel(SE,mat,E0) : null;
+  if(SM) SE.sourceCapEV=SM.capEV;
   var random = Math.random;
-  if (p.seed !== undefined) { var seed = p.seed >>> 0; random = function () { seed += 0x6D2B79F5; var a = seed; a = Math.imul(a ^ a >>> 15, a | 1); a ^= a + Math.imul(a ^ a >>> 7, a | 61); return ((a ^ a >>> 14) >>> 0) / 4294967296; }; }
+  if (p.seed !== undefined) random=seededRandom(p.seed);
   var M = buildModel(mat, E0, Ecut);
   var tilt = p.tilt * Math.PI / 180, sinT = Math.sin(tilt), cosT = Math.cos(tilt);
   var FRAC = 0.04;
@@ -324,39 +531,75 @@ function createSim(p) {
   var recStep;
 
   var seTr = [], pulseF = 0, pulseB = 0;
-  function track(rec, out) {
-    var x = 0, y = 0, z = 0, u = sinT, v = 0, w = cosT, E = E0, maxz = 0, maxx = 0;
-    var pts = rec ? [0, 0, E0] : null, lx = 0, lz = 0;
+  function track(rec, out, particle) {
+    // Generated fast electrons share the ORIGINAL elastic/stopping tables.
+    var x = particle ? particle.x : 0, y = 0, z = particle ? particle.z : 0;
+    var u = particle ? particle.u : sinT, v = particle ? particle.v : 0, w = particle ? particle.w : cosT;
+    var E = particle ? particle.E/1000 : E0, maxz = 0, maxx = 0;
+    var cutoff = particle ? SE.fastThresholdEV/1000 : Ecut;
+    var pts = rec ? [x, z, E] : null, lx = x, lz = z;
+    function endFast(fate) { if(pts && seTr.length<250)seTr.push({f:fate,weight:1,p:new Float32Array(pts)}); }
     for (var guard = 0; guard < 5e6; guard++) {
       var fi = (Math.log(E) - M.lo) / M.dl, i = fi | 0; if (i > M.N - 2) i = M.N - 2; if (i < 0) i = 0;
       var t = fi - i;
       var lam = M.lam[i] + t * (M.lam[i + 1] - M.lam[i]);
       var Sc = M.Sc[i] + t * (M.Sc[i + 1] - M.Sc[i]);
       var Sr = M.Sr[i] + t * (M.Sr[i + 1] - M.Sr[i]);
+      var source = SM ? SM.at(E * 1000) : null, hard = source ? source.hardRate * 1e7 : 0;
+      var elasticRate = 1/lam;
+      if(SE.enabled) {
+        var restricted = restrictSource(source,Sc/1e4);
+        if(tally && restricted.scale<1)tally.seStoppingCorrections++;
+        hard=restricted.rate*1e7;Sc=restricted.soft*1e4;lam=1/(elasticRate+hard);
+      }
       var S = Sc + Sr;
       var s = -lam * Math.log(1 - random()), coll = true;
       var smax = FRAC * E / S; if (s > smax) { s = smax; coll = false; }
       var nzp = z + w * s;
       if (nzp < 0 || (film && nzp > T)) { // leaves the sample
         var zb = nzp < 0 ? 0 : T, sp = (zb - z) / w;
-        if (tally) { collisionLoss(x, z, u, w, sp, Sc * sp, rec); tally.Erad += Sr * sp; }
+        if (tally) { deposit(x + u * sp / 2, z + w * sp / 2, Sc * sp); tally.Erad += Sr * sp; }
         var Ex = E - S * sp; if (Ex < 0) Ex = 0;
         x += u * sp; z = zb;
         if (pts) pts.push(x, z, Ex);
+        if(particle){
+          E=Ex;
+          if(random()<surfaceTransmission(E*1000+SE.fermiEV,SE.barrierEVAboveReference+SE.fermiEV,w)){
+            var fate=zb===0?1:2;escapeSecondary(x,z,E*1000,fate);endFast(fate);return;
+          }
+          w=-w;
+          if(E<=cutoff){endFast(0);secondary(x,z,E*1000,rec,null,true);return;}
+          continue;
+        }
         if (out) { out.fate = nzp < 0 ? 1 : 2; out.E = Ex; out.x = x; out.maxz = maxz; out.maxx = Math.max(maxx, Math.abs(x)); out.pts = pts; }
         return;
       }
       var dE = S * s;
-      if (tally) { collisionLoss(x, z, u, w, s, Sc * s, rec); tally.Erad += Sr * s; }
+      if (tally) { deposit(x + u * s / 2, z + w * s / 2, Sc * s); tally.Erad += Sr * s; }
       x += u * s; y += v * s; z = nzp; E -= dE;
       if (z > maxz) maxz = z; var ax = x < 0 ? -x : x; if (ax > maxx) maxx = ax;
-      if (E <= Ecut) {
-        if (tally) collisionLoss(x, z, 0, 0, 0, E, rec);
+      if (E <= cutoff) {
+        if(particle){endFast(0);secondary(x,z,Math.max(0,E*1000),rec,null,true);return;}
+        if (tally) deposit(x,z,E);
         if (pts) pts.push(x, z, Ecut);
         if (out) { out.fate = 0; out.E = 0; out.maxz = maxz; out.maxx = maxx; out.pts = pts; }
         return;
       }
-      if (coll) {
+      if (coll && SE.enabled && random() < hard / (hard + elasticRate)) {
+        var ionization = SM.sample(source,random,true,E*1000);
+        if(!ionization) continue;
+        var direction = secondaryDirection(u,v,w,E*1000,ionization.loss,random);
+        E -= ionization.loss / 1000;
+        if(tally){
+          if(particle)tally.seCascade++;
+          else {tally.seSource++;if(ionization.kind==='core')tally.seCoreSource++;else tally.seValenceSource++;}
+          if(SE.element==='Si')ionization.child=resolveSiliconLoss(ionization,x,z,true);
+          else deposit(x,z,(ionization.loss-ionization.child)/1000);
+          secondary(x,z,ionization.child,rec,direction);
+        }
+        if(particle && E<=cutoff){endFast(0);secondary(x,z,Math.max(0,E*1000),rec,null,true);return;}
+        if(E<=Ecut){if(tally)deposit(x,z,Math.max(0,E));if(pts)pts.push(x,z,Math.max(0,E));if(out){out.fate=0;out.E=0;out.maxz=maxz;out.maxx=maxx;out.pts=pts;}return;}
+      } else if (coll) {
         var r = random(), k = 0, base = i * ne;
         while (k < ne - 1 && r > M.cum[base + k]) k++;
         var al = els[k].a / (E * (1 + E / (2 * MC2)));
@@ -376,61 +619,78 @@ function createSim(p) {
       }
       if (pts) { var dx = x - lx, dz = z - lz; if (dx * dx + dz * dz > recStep * recStep) { pts.push(x, z, E); lx = x; lz = z; } }
     }
+    throw new Error('Primary transport failed to converge.');
   }
-  // Weighted packets: energy/W generated electrons, one sampled electron per stratum.
-  // Each packet transfers its actual weighted kinetic energy out of the primary loss.
-  function collisionLoss(x, z, u, w, distance, energy, rec) {
-    if (!SE.enabled || energy <= 0) { deposit(x + u * distance / 2, z + w * distance / 2, energy); return; }
-    var cuts = [0, distance], band = 10 * SE.lossLengthNm * 1e-7;
-    if (w !== 0) [band, T - band].forEach(function (depth, j) {
-      if (j && !film) return;
-      var d = (depth - z) / w; if (d > 0 && d < distance) cuts.push(d);
-    });
-    cuts.sort(function (a, b) { return a - b; });
-    if (!distance) cuts = [0, 0];
-    for (var c = 1; c < cuts.length; c++) {
-      var start = cuts[c - 1], span = cuts[c] - start, midz = z + w * (start + span / 2);
-      var near = midz <= band || (film && T - midz <= band);
-      var parts = near ? Math.max(1, Math.ceil(span / (SE.lossLengthNm * 0.5e-7))) : 1;
-      for (var j = 0; j < parts; j++) {
-        var d = start + span * (j + random()) / parts, ex = x + u * d, ez = z + w * d;
-        var loss = distance ? energy * span / distance / parts : energy;
-        var birth;
-        do { birth = -SE.energyScaleEV * Math.log(Math.max(1e-30, random() * random())); } while (birth > 50);
-        var weight = loss * 1000 / SE.creationEV;
-        deposit(ex, ez, loss - weight * birth / 1000);
-        tally.seGenerated += weight;
-        secondary(ex, ez, birth, weight, rec);
-      }
+  // Statistical hybrid transport: Eq. 11 and Eqs. 13–15 are sampled as equal
+  // hemispheres and exponential path lengths with normal projection cos(45°).
+  // No artificial elastic mean free path or generated-energy spectrum is used.
+  function escapeSecondary(x,z,energyEV,fate){
+    var outsideEV=energyEV-SE.barrierEVAboveReference;
+    tally.Ese+=outsideEV/1000;tally.seEscaped++;
+    if(outsideEV<=50){if(fate===1){tally.seFront++;pulseF++;}else{tally.seBack++;pulseB++;}}
+    else {if(fate===1)tally.seFastFront++;else tally.seFastBack++;}
+    if(SE.element==='Si')tally.EsiSurfaceWork+=SE.barrierEVAboveReference/1000;
+    deposit(x,z,SE.barrierEVAboveReference/1000);
+  }
+  function resolveSiliconLoss(event,x,z,share){
+    var split=splitSiliconLoss(event,LJ_DATA.Si,share && event.kind==='dielectric'?random():0);
+    tally.EsiGap+=split.gap/1000;tally.EsiValenceHole+=split.hole/1000;tally.EsiCoreHole+=split.coreHole/1000;
+    if(event.kind==='dielectric')tally.seSiValenceEvents++;else tally.seSiCoreEvents++;
+    // These are SUBSETS of Edep. Hole relaxation / prompt lattice heat is
+    // not simulated, and the same energy must not be added a second time.
+    deposit(x,z,(event.loss-split.child)/1000);
+    return split.child;
+  }
+  function secondary(x0, z0, kineticEV, rec, direction, continuation) {
+    if(!continuation)tally.seGenerated++;
+    else tally.seFastToSlow++;
+    if(kineticEV>SE.fastThresholdEV){
+      tally.seFastTracks++;
+      if(!direction){var cw=2*random()-1,az=2*Math.PI*random(),ss=Math.sqrt(1-cw*cw);direction={u:ss*Math.cos(az),v:ss*Math.sin(az),w:cw};}
+      track(rec,null,{x:x0,z:z0,E:kineticEV,u:direction.u,v:direction.v,w:direction.w});return;
     }
-  }
-  function secondary(x, z, E, weight, rec) {
-    var w = 2 * random() - 1, ph = 2 * Math.PI * random(), u = Math.sqrt(1 - w * w) * Math.cos(ph);
-    var pts = rec && seTr.length < 250 ? [x, z, E / 1000] : null, fate = 0;
-    var remaining = -SE.lossLengthNm * 1e-7 * Math.log(1 - random());
-    for (var g = 0; g < 10000; g++) {
-      var elastic = -SE.elasticNm * 1e-7 * Math.log(1 - random());
-      var boundary = w < 0 ? -z / w : film && w > 0 ? (T - z) / w : Infinity;
-      var hitBoundary = boundary <= elastic && boundary <= remaining;
-      var step = Math.min(elastic, remaining, boundary);
-      x += u * step; z += w * step; remaining -= step;
-      if (pts) pts.push(x, z, E / 1000);
-      if (hitBoundary) {
-        z = w < 0 ? 0 : T;
-        if (E * w * w > SE.barrierEV) {
-          fate = w < 0 ? 1 : 2;
-          var escaped = weight * (E - SE.barrierEV) / 1000;
-          if (fate === 1) { tally.seFront += weight; pulseF += weight; } else { tally.seBack += weight; pulseB += weight; }
-          tally.Ese += escaped;
-          deposit(x, z, weight * SE.barrierEV / 1000);
-          break;
+    var queue = [{x:x0,z:z0,E:kineticEV}], barrier = SE.barrierEVAboveReference, silicon = SE.element === 'Si';
+    while (queue.length) {
+      var particle = queue.pop(), x = particle.x, z = particle.z, E = particle.E;
+      var sign = random() < 0.5 ? -1 : 1, ph = 2 * Math.PI * random();
+      var pts = rec && seTr.length < 250 ? [x,z,E/1000] : null, fate = 0;
+      for (var g = 0; g < 100000; g++) {
+        if (E <= barrier) { deposit(x,z,E/1000); tally.seAbsorbed++; break; }
+        var row = silicon ? SM.at(E) : null;
+        var lambda = silicon ? (row.rate > 0 ? 1/row.rate : Infinity) : ljIMFP(E,SE.atomNm);
+        var distance = -lambda * 1e-7 * Math.log(1-random()), w = sign * Math.SQRT1_2;
+        var boundary = sign < 0 ? -z/w : film ? (T-z)/w : Infinity;
+        var flight = Math.min(distance,boundary), u = Math.SQRT1_2 * Math.cos(ph);
+        if (!Number.isFinite(flight)) throw new Error('No finite secondary transport event.');
+        x += u * flight; z += w * flight;
+        if (pts) pts.push(x,z,E/1000);
+        if (boundary <= distance) {
+          z = sign < 0 ? 0 : T;
+          // Diffusion closure: independently sample the isotropic surface angle.
+          var escapeCosine=random();
+          if (random() < surfaceTransmission(E+SE.fermiEV,barrier+SE.fermiEV,escapeCosine)) {
+            fate = sign < 0 ? 1 : 2;
+            escapeSecondary(x,z,E,fate);break;
+          }
+          sign = -sign; // L&J p.1915: rejected SE return to the cascade.
+        } else {
+          var child, cost;
+          if (silicon) {
+            var bin=SM.sample(row,random,false);
+            cost=bin.loss;child=resolveSiliconLoss(bin,x,z,true);
+          } else {
+            var split=splitMetalCascade(E,random(),SE.fermiEV);
+            cost=E-split.parent;child=split.child;deposit(x,z,split.heat/1000);
+            if(split.child>barrier && split.parent>barrier)tally.sePairCollisions++;
+          }
+          E -= cost;
+          if (child>0) { queue.push({x:x,z:z,E:child});tally.seGenerated++;tally.seCascade++; }
+          sign=random()<0.5?-1:1;ph=2*Math.PI*random();
         }
-        w = -w; // specular reflection below the normal-energy barrier
-      } else if (remaining <= 0) { deposit(x, z, weight * E / 1000); tally.seAbsorbed += weight; break; }
-      else { w = 2 * random() - 1; ph = 2 * Math.PI * random(); u = Math.sqrt(1 - w * w) * Math.cos(ph); }
-      if (g === 9999) { deposit(x, z, weight * E / 1000); tally.seAbsorbed += weight; tally.seLimited += weight; }
+      }
+      if(g>=100000)throw new Error('Secondary cascade failed to converge.');
+      if(pts)seTr.push({f:fate,weight:1,p:new Float32Array(pts)});
     }
-    if (pts) seTr.push({ f: fate, weight: weight, p: new Float32Array(pts) });
   }
   function deposit(x, z, e) {
     if (film && z === T) z = T * (1 - 1e-12);
@@ -458,7 +718,8 @@ function createSim(p) {
   map = new Float64Array(NX * NZ); dep = new Float64Array(ND);
   depX = new Float64Array(NDX); exitX = new Float32Array(p.n);
   specB = new Float64Array(NS); specT = new Float64Array(NS);
-  tally = { Edep: 0, Erad: 0, Eout: 0, Eback: 0, Etrans: 0, nB: 0, nT: 0, nA: 0, sumMaxZ: 0, Ese: 0, seGenerated: 0, seFront: 0, seBack: 0, seAbsorbed: 0, seLimited: 0, seFF: 0, seBB: 0, seFB: 0 };
+  tally = { Edep: 0, Erad: 0, Eout: 0, Eback: 0, Etrans: 0, nB: 0, nT: 0, nA: 0, sumMaxZ: 0, Ese: 0, seGenerated: 0, seFront: 0, seBack: 0, seAbsorbed: 0, seEscaped: 0, seFastFront: 0, seFastBack: 0, seCascade: 0, seSource: 0, seCoreSource: 0, seValenceSource: 0, seStoppingCorrections: 0, seFastTracks: 0, seFastToSlow: 0, sePairCollisions: 0, seFF: 0, seBB: 0, seFB: 0 };
+  if(SE.enabled && SE.element==='Si')Object.assign(tally,{EsiGap:0,EsiValenceHole:0,EsiCoreHole:0,EsiSurfaceWork:0,seSiValenceEvents:0,seSiCoreEvents:0});
   var trajs = [], nDone = 0;
   function step(ms) {
    var t0 = Date.now();
@@ -489,16 +750,16 @@ if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof modul
   self.onmessage = function (ev) {
     var m = ev.data;
     if (m.cmd === 'stop') { stopReq = true; return; }
-    var p = m.p || m; stopReq = false; sim = m.cmd === 'sweep' ? createSweep(p) : createSim(p);
+    var p = m.p || m; stopReq = false; try{ sim = m.cmd === 'sweep' ? createSweep(p) : createSim(p); }catch(error){ self.postMessage({type:'error',message:error.message});return; }
     (function tick() {
-      var fin = sim.step(150);
+      var fin;try{fin=sim.step(150);}catch(error){self.postMessage({type:'error',message:error.message});return;}
       if (fin || stopReq) { self.postMessage({ type: 'done', res: sim.result() }); return; }
       self.postMessage({ type: 'progress', done: sim.done(), total: p.n * (p.thicknesses ? p.thicknesses.length : 1) });
       setTimeout(tick, 0);
     })();
   };
 }
-if (typeof module !== 'undefined') module.exports = { simulate: simulate, createSim: createSim, buildModel: buildModel, createSweep: createSweep, secondaryConfig: secondaryConfig, secondarySummary: secondarySummary };
+if (typeof module !== 'undefined') module.exports = { simulate: simulate, createSim: createSim, buildModel: buildModel, createSweep: createSweep, secondaryConfig: secondaryConfig, secondarySummary: secondarySummary, seededRandom: seededRandom, ljFreeDCS: ljFreeDCS, ljCoreDCS: ljCoreDCS, ljIMFP: ljIMFP, ljEscape: ljEscape, surfaceTransmission: surfaceTransmission, splitMetalCascade: splitMetalCascade, restrictSource: restrictSource, secondaryDirection: secondaryDirection, siliconELF: siliconELF, splitSiliconLoss: splitSiliconLoss, siliconDIIMFP: siliconDIIMFP, buildSecondaryModel: buildSecondaryModel, LJ_DATA: LJ_DATA };
 </script><script>
 (function(){
 const MATS = {
@@ -508,6 +769,8 @@ const MATS = {
   fe:{name:'Iron',f:'Fe · Z 26',rho:7.874,I:286,comp:{Fe:1}},
   ge:{name:'Germanium',f:'Ge · Z 32',rho:5.323,I:350,comp:{Ge:1}},
   cdte:{name:'CdTe',f:'Z 48 / 52',rho:5.85,I:539.3,comp:{Cd:0.468355,Te:0.531645}},
+  cu:{name:'Copper',f:'Cu · Z 29',rho:8.96,I:322,comp:{Cu:1}},
+  ag:{name:'Silver',f:'Ag · Z 47',rho:10.49,I:470,comp:{Ag:1}},
   au:{name:'Gold',f:'Au · Z 79',rho:19.32,I:790,comp:{Au:1}}
 };
 const COUNTS=[100,250,500,1000,2000,5000,10000,20000,50000,100000];
@@ -524,9 +787,9 @@ function sig(v,n=3){ if(v===0) return '0'; const a=Math.abs(v); if(a>=1000) retu
 
 /* ---------- controls ---------- */
 const matsEl=$('mats');
-Object.entries(MATS).forEach(([k,m])=>{const b=document.createElement('button');b.type='button';b.className='mat';b.dataset.k=k;b.innerHTML=`<b>${m.name}</b><span>${m.f}</span>`;b.onclick=()=>{st.mat=k;syncMat();};matsEl.appendChild(b);});
+Object.entries(MATS).forEach(([k,m])=>{const b=document.createElement('button');b.type='button';b.className='mat';b.dataset.k=k;b.innerHTML=`<b>${m.name}</b><span>${m.f}</span>`;b.onclick=()=>{st.mat=k;syncMat();syncSecondaryInfo();};matsEl.appendChild(b);});
 function syncMat(){ [...matsEl.children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===st.mat)); const m=MATS[st.mat];
-  let za=0; const A={H:1.008,C:12.011,N:14.007,O:15.999,Si:28.0855,Fe:55.845,Ge:72.63,Cd:112.414,Te:127.6,Au:196.967},Z={H:1,C:6,N:7,O:8,Si:14,Fe:26,Ge:32,Cd:48,Te:52,Au:79};
+  let za=0; const A={H:1.008,C:12.011,N:14.007,O:15.999,Si:28.0855,Fe:55.845,Ge:72.63,Cd:112.414,Te:127.6,Cu:63.546,Ag:107.8682,Au:196.967},Z={H:1,C:6,N:7,O:8,Si:14,Fe:26,Ge:32,Cd:48,Te:52,Cu:29,Ag:47,Au:79};
   Object.entries(m.comp).forEach(([e,w])=>za+=w*Z[e]/A[e]);
   const comp=Object.keys(m.comp).length>1?' · '+Object.entries(m.comp).map(([e,w])=>e+' '+(w*100).toFixed(1)+'%').join(', '):'';
   $('matinfo').textContent=`ρ ${m.rho} g/cm³ · ⟨Z/A⟩ ${za.toFixed(4)} · I ${m.I} eV${comp}`; store.set('mat',st.mat); }
@@ -548,15 +811,17 @@ $('modeSeg').onclick=e=>{const b=e.target.closest('button'); if(!b) return; st.m
 /* ---------- worker ---------- */
 const SRC=document.getElementById('engineSrc').textContent;
 function makeWorker(){ try{ return new Worker(URL.createObjectURL(new Blob([SRC],{type:'text/javascript'}))); }catch(e){ return null; } }
-const ENGINE = new Function(SRC + ';return {secondaryConfig,secondarySummary,createSweep,createSim};')();
-function secondaryParams(){
-  for(const id of ['seCreation','seScale','seElastic','seLoss','seBarrier']) if(!$(id).checkValidity()||$(id).value==='') throw new Error('Check secondary model inputs.');
-  return ENGINE.secondaryConfig({enabled:$('seEnabled').checked,creationEV:+$('seCreation').value,energyScaleEV:+$('seScale').value,elasticNm:+$('seElastic').value,lossLengthNm:+$('seLoss').value,barrierEV:+$('seBarrier').value});
+const ENGINE = new Function(SRC + ';return {secondaryConfig,secondarySummary,createSweep,createSim,LJ_DATA};')();
+function secondaryParams(force){
+  return ENGINE.secondaryConfig({enabled:force||$('seEnabled').checked,resolution:+$('seResolution').value},MATS[st.mat]);
 }
-function params(){ const m=MATS[st.mat]; let thick=0;
+function syncSecondaryInfo(){
+  try{const se=secondaryParams(true),d=se.materialParameters;$('seModelInfo').textContent=se.model+' · '+(se.element==='Si'?`Eg ${d.gapEV} eV · affinity ${d.affinityEV} eV · plasmon ${d.plasmonEV} eV`:`EF ${d.fermiEV} eV · work function ${d.workFunctionEV} eV`)+` · mean atomic spacing ${se.atomNm.toFixed(4)} nm. Parameter values are fixed to the cited sources.`;}catch(e){$('seModelInfo').textContent=e.message;}
+}
+function params(forceSE){ const m=MATS[st.mat]; let thick=0;
   if(st.geo==='film'){ const v=parseFloat($('tNum').value); const f={nm:1e-7,'µm':1e-4,mm:0.1}[$('tUnit').value]; thick=v>0?v*f:1e-5; }
   let fov=0; if(st.fov==='fixed'){ const v=parseFloat($('fovNum').value); const f={nm:1e-7,'µm':1e-4,mm:0.1}[$('fovUnit').value]; fov=v>0?v*f:0; }
-  const n=COUNTS[$('nEl').value], se=secondaryParams(); return {mat:m,matKey:st.mat,E0:st.E,Ecut:se.enabled?0.05:Math.max(0.05,0.002*st.E),se,thick,tilt:+$('tilt').value,n,nTraj:Math.min(n,+$('nTr').value),fov}; }
+  const n=COUNTS[$('nEl').value], se=secondaryParams(forceSE); return {mat:m,matKey:st.mat,E0:st.E,Ecut:se.enabled?0.01:Math.max(0.05,0.002*st.E),se,thick,tilt:+$('tilt').value,n,nTraj:Math.min(n,+$('nTr').value),fov}; }
 st.fov='auto';
 function syncFov(){ [...$('fovSeg').children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.f===st.fov)); $('fovRow').hidden=$('fovHint').hidden=st.fov!=='fixed';
   try{ localStorage.setItem('fov',JSON.stringify({m:st.fov,v:$('fovNum').value,u:$('fovUnit').value})); }catch(e){} }
@@ -566,17 +831,17 @@ try{ const f=JSON.parse(localStorage.getItem('fov')||'null'); if(f){ st.fov=f.m=
 syncFov();
 function run(){
   if(st.running){ st.stopReq=true; if(st.worker) st.worker.postMessage({cmd:'stop'}); $('status').textContent='Stopping… finishing the current electron.'; return; }
-  let p; try{p=params();}catch(e){$('status').textContent=e.message;return;} $('swRun').disabled=true; st.stopReq=false; st.running=true; $('run').textContent='Stop and show results'; $('bar').style.width='0%';
+  let p; try{p=params();if(p.se.enabled&&p.E0>28)throw new Error('SE models are restricted to 0.1–28 keV.');}catch(e){$('status').textContent=e.message;return;} $('swRun').disabled=true; st.stopReq=false; st.running=true; $('run').textContent='Stop and show results'; $('bar').style.width='0%';
   $('status').textContent=`Tracking ${p.n.toLocaleString('en-US')} electrons…`; const t0=performance.now();
   const done=res=>{ st.res=res; drawAll(); const secs=((performance.now()-t0)/1000).toFixed(1);
     finish(res.n<res.nReq?`Stopped after ${res.n.toLocaleString('en-US')} of ${res.nReq.toLocaleString('en-US')} electrons (${secs} s).`:`${res.n.toLocaleString('en-US')} electrons in ${secs} s.`); };
   const w=makeWorker();
-  if(w){ st.worker=w; w.onmessage=ev=>{ const d=ev.data; if(d.type==='progress'){ const fr=d.done/d.total, el=(performance.now()-t0)/1000, left=Math.max(0,el/fr-el);
+  if(w){ st.worker=w; w.onmessage=ev=>{ const d=ev.data; if(d.type==='error'){w.terminate();st.worker=null;finish(d.message);return;} if(d.type==='progress'){ const fr=d.done/d.total, el=(performance.now()-t0)/1000, left=Math.max(0,el/fr-el);
         $('bar').style.width=(fr*100).toFixed(1)+'%'; $('status').textContent=`Tracking… ${d.done.toLocaleString('en-US')} / ${d.total.toLocaleString('en-US')} · about ${left<90?Math.round(left)+' s':Math.round(left/60)+' min'} left`; }
       else { w.terminate(); st.worker=null; if(d.res.n>0) done(d.res); else finish('Stopped before any electrons finished.'); } };
     w.onerror=()=>{ w.terminate(); st.worker=null; finish('The simulation failed to start. Reload the page and try again.'); };
     w.postMessage({cmd:'start',p});
-  } else { const sim=ENGINE.createSim(p); const tick=()=>{if(st.stopReq||sim.step(40)){if(sim.done())done(sim.result());else finish('Stopped before any electrons finished.');return;} $('status').textContent=`Tracking ${sim.done()} / ${p.n} electrons…`;setTimeout(tick,0);};setTimeout(tick,0); }
+  } else { let sim;try{sim=ENGINE.createSim(p);}catch(e){finish(e.message);return;} const tick=()=>{try{if(st.stopReq||sim.step(40)){if(sim.done())done(sim.result());else finish('Stopped before any electrons finished.');return;} $('status').textContent=`Tracking ${sim.done()} / ${p.n} electrons…`;setTimeout(tick,0);}catch(e){finish(e.message);}};setTimeout(tick,0); }
 }
 function finish(msg){ $('swRun').disabled=false; st.running=false; $('run').textContent='Run simulation'; $('bar').style.width='100%'; $('status').textContent=msg; }
 $('run').onclick=run;
@@ -779,7 +1044,7 @@ function drawView(cv){
     ctx.save();ctx.strokeStyle='#45d6bf';ctx.lineWidth=1;ctx.globalAlpha=.7;
     for(const tr of R.seTrajs){ctx.beginPath();for(let i=0;i<tr.p.length;i+=3){const xx=X(tr.p[i]),zz=Z(tr.p[i+1]);i?ctx.lineTo(xx,zz):ctx.moveTo(xx,zz);}ctx.stroke();}
     ctx.restore();
-    if(!cv){const span=document.createElement('span');span.textContent='teal: SE packets (weighted)';lg.appendChild(span);}
+    if(!cv){const span=document.createElement('span');span.textContent='teal: secondary cascade tracks';lg.appendChild(span);}
   }
   const target=(w-ml-mr)*0.18/sc*L.f; const t2=ticks(0,target,1); const bar=t2.step; const bpx=bar/L.f*sc;
   const by=Z(0)-9, bx=w-mr-bpx; ctx.strokeStyle='#E8EEF6'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(bx,by); ctx.lineTo(bx+bpx,by); ctx.stroke();
@@ -872,11 +1137,11 @@ function drawStats(){
     ['Energy deposited',pct(T.Edep/E0n),'%',`${sig(T.Edep/n)} keV per incident e⁻`],
     ['Bremsstrahlung',pct(T.Erad/E0n),'%','radiated, assumed to escape'],
     ['Mean max depth',...fmtL(T.sumMaxZ/n).split(' '),`deepest point per electron`],
-    ['CSDA range',...fmtL(R.R).split(' '),`${sig(R.R*m.rho)} g/cm² to ${fmtE(R.Ecut)}`],
-    ['Stopping power',sig((R.S0col+R.S0rad)/1e4),'keV/µm',`${sig((R.S0col)/m.rho/1000)} col + ${sig(R.S0rad/m.rho/1000)} rad MeV·cm²/g`],
+    [R.se.enabled?'Reference CSDA range':'CSDA range',...fmtL(R.R).split(' '),`${sig(R.R*m.rho)} g/cm² to ${fmtE(R.Ecut)}`],
+    [R.se.enabled?'Reference stopping power':'Stopping power',sig((R.S0col+R.S0rad)/1e4),'keV/µm',`${sig((R.S0col)/m.rho/1000)} col + ${sig(R.S0rad/m.rho/1000)} rad MeV·cm²/g`],
     ['Elastic mean free path',...fmtL(R.lam0).split(' '),`at ${fmtE(R.E0)}`]
   ];
-  if(R.se.enabled){ for(const [label,f,b] of [['SE front',1,0],['SE back',0,1]]){const v=ENGINE.secondarySummary(R,f,b); tiles.push([label,sig(v.yield),'e⁻ / incident e⁻',`± ${v.sem===null?'—':sig(v.sem)} standard error`]);} tiles.push(['SE escaped energy',pct(T.Ese/E0n),'%','included in the energy balance']); }
+  if(R.se.enabled){ for(const [label,f,b] of [['SE front',1,0],['SE back',0,1]]){const v=ENGINE.secondarySummary(R,f,b); tiles.push([label,sig(v.yield),'e⁻ / incident e⁻',`± ${v.sem===null?'—':sig(v.sem)} standard error`]);} tiles.push(['SE escaped energy',sig(T.Ese/E0n*100),'%','all generated-electron exit energies']);tiles.push(['Fast secondary exits',sig((T.seFastFront+T.seFastBack)/n),'e⁻ / incident e⁻','emitted energy >50 eV; excluded from SE yields']); }
   $('stats').innerHTML=tiles.map(t=>`<div class="stat"><span class="k">${t[0]}</span><span class="v">${t[1]}<small>${t[2]}</small></span><span class="d">${t[3]}</span></div>`).join('');
 }
 function drawAll(){ ctInfo(); drawView(); drawStats(); drawCharts(); }
@@ -885,6 +1150,7 @@ function drawAll(){ ctInfo(); drawView(); drawStats(); drawCharts(); }
 function csv(){ const R=st.res; if(!R) return ''; const m=MATS[R.matKey], bw=R.Zg/R.ND, T=R.tally;
   let s=`# Electron Beam Monte Carlo\n# material,${m.name}\n# E0_keV,${R.E0}\n# thickness_cm,${R.thick||'bulk'}\n# tilt_deg,${R.tilt}\n# electrons,${R.n}\n# backscatter_eta,${T.nB/R.n}\n# transmitted,${T.nT/R.n}\n# deposited_fraction,${T.Edep/R.E0/R.n}\n# CSDA_range_cm,${R.R}\n# ${R.thick>0?'lateral_FWHM_cm':'lateral_width50_cm'},${(lateral(R)||{}).v||''}\n${(()=>{ const {lev}=contourData(R); return CLEV.map(p=>`# contour_${p}pct_depth_cm,${lev[p]?lev[p].depth:''}\n# contour_${p}pct_width_cm,${lev[p]?lev[p].width:''}\n`).join(''); })()}`;
   if(R.se.enabled) s+='# secondary_model,'+JSON.stringify(R.se).replaceAll(',', ';')+'\n# SE_front_per_incident,'+T.seFront/R.n+'\n# SE_back_per_incident,'+T.seBack/R.n+'\n# SE_front_sem,'+ENGINE.secondarySummary(R,1,0).sem+'\n# SE_back_sem,'+ENGINE.secondarySummary(R,0,1).sem+'\n# SE_escaped_energy_keV,'+T.Ese+'\n';
+  if(T.EsiGap!==undefined){s+='# Si_electronic_energy_note,subsets of deposited energy; not calculated prompt heat\n';for(const k of ['EsiGap','EsiValenceHole','EsiCoreHole','EsiSurfaceWork'])s+='# '+k+'_keV,'+T[k]+'\n';}
   s+='\ndepth_cm,keV_per_electron_per_cm\n';
   for(let i=0;i<R.ND;i++) s+=`${((i+.5)*bw).toExponential(5)},${(R.dep[i]/R.n/bw).toExponential(5)}\n`;
   s+=`\nE_over_E0,backscattered_per_electron,transmitted_per_electron\n`;
@@ -918,23 +1184,24 @@ $('swRun').onclick=()=>{
     for(const id of ['swMin','swMax','swPoints','swSeed','swTilt']) if(!$(id).checkValidity()||$(id).value==='') throw new Error('Check thickness range, points (2–100), beam angle (0–80°) and integer seed.');
     collection();const min=+$('swMin').value,max=+$('swMax').value,count=+$('swPoints').value;
     if(!(max>min))throw new Error('Maximum thickness must exceed minimum thickness.');
-    const log=$('swSpacing').value==='log';p=params();p.tilt=+$('swTilt').value;p.se.enabled=true;p.Ecut=.05;
+    const log=$('swSpacing').value==='log';p=params(true);if(p.E0>28)throw new Error('SE models are restricted to 0.1–28 keV.');p.tilt=+$('swTilt').value;p.se.enabled=true;p.Ecut=.01;
     p.thicknesses=Array.from({length:count},(_,i)=>(log?min*(max/min)**(i/(count-1)):min+(max-min)*i/(count-1))*1e-7);p.seed=+$('swSeed').value;
   }catch(e){$('swStatus').textContent=e.message;return;}
   sweepResult=null;drawSweep();st.running=true;sweepStop=false;$('run').disabled=true;$('swRun').textContent='Stop sweep';$('swStatus').textContent='Running thickness sweep…';
-  const done=r=>{sweepResult=r;drawSweep();st.running=false;st.worker=null;$('run').disabled=false;$('swRun').textContent='Run thickness sweep';const rows=sweepRows();$('swStatus').textContent=`${sweepStop?'Stopped':'Completed'}: ${rows.length} of ${p.thicknesses.length} thicknesses, ${rows.reduce((n,r)=>n+r.n,0).toLocaleString()} histories. ${MATS[p.matKey].name} · ${fmtE(p.E0)} · tilt ${p.tilt}°. Curves use the settings captured at run start.`;};
+  const done=r=>{sweepResult=r;drawSweep();st.running=false;st.worker=null;$('run').disabled=false;$('swRun').textContent='Run thickness sweep';const rows=sweepRows();$('swStatus').textContent=`${sweepStop?'Stopped':'Completed'}: ${rows.length} of ${p.thicknesses.length} thicknesses, ${rows.reduce((n,r)=>n+r.n,0).toLocaleString()} histories. ${MATS[p.matKey].name} · ${fmtE(p.E0)} · tilt ${p.tilt}°. Model: ${r.se.model}. Curves use the settings captured at run start.`;};
   const fail=e=>{st.running=false;st.worker=null;$('run').disabled=false;$('swRun').textContent='Run thickness sweep';$('swStatus').textContent='Sweep failed: '+e.message;};
   const w=makeWorker();
-  if(w){st.worker=w;w.onmessage=ev=>{const d=ev.data;if(d.type==='progress')$('swStatus').textContent=`Tracking ${d.done.toLocaleString()} / ${d.total.toLocaleString()} incident electrons…`;else{w.terminate();done(d.res);}};w.onerror=e=>{w.terminate();fail(e);};w.postMessage({cmd:'sweep',p});}
+  if(w){st.worker=w;w.onmessage=ev=>{const d=ev.data;if(d.type==='error'){w.terminate();fail(new Error(d.message));return;}if(d.type==='progress')$('swStatus').textContent=`Tracking ${d.done.toLocaleString()} / ${d.total.toLocaleString()} incident electrons…`;else{w.terminate();done(d.res);}};w.onerror=e=>{w.terminate();fail(e);};w.postMessage({cmd:'sweep',p});}
   else{let sim;try{sim=ENGINE.createSweep(p);}catch(e){fail(e);return;}const tick=()=>{try{if(sweepStop||sim.step(40)){done(sim.result());return;}$('swStatus').textContent=`Tracking ${sim.done().toLocaleString()} incident electrons…`;setTimeout(tick,0);}catch(e){fail(e);}};setTimeout(tick,0);}
 };
 $('swCSV').onclick=()=>{
   const rows=sweepRows();if(!rows.length)return;let f,b;try{[f,b]=collection();}catch(e){$('swStatus').textContent=e.message;return;}
   const p=sweepResult.params;
-  let csv=`# CRIM thin-film secondary emission; effective weighted-packet model\n# material,${MATS[p.matKey].name}\n# beam_keV,${p.E0}\n# primary_cutoff_keV,${p.Ecut}\n# tilt_deg,${p.tilt}\n# seed,${p.seed}\n# requested_histories_per_thickness,${p.n}\n# front_collection,${f}\n# back_collection,${b}\n`;
-  for(const [k,v] of Object.entries(sweepResult.se))csv+=`# SE_${k},${v}\n`;
-  csv+='thickness_nm,histories,partial,front_yield,front_sem,back_yield,back_sem,collected_yield,collected_sem,primary_backscatter,primary_transmitted,SE_escaped_keV_per_incident,energy_balance_fraction,limited_SE_weight\n';
-  for(const r of rows){const a=ENGINE.secondarySummary(r,1,0),bb=ENGINE.secondarySummary(r,0,1),c=ENGINE.secondarySummary(r,f,b),t=r.tally;csv += [r.thickness*1e7,r.n,r===sweepResult.partial,a.yield,a.sem??'',bb.yield,bb.sem??'',c.yield,c.sem??'',t.nB/r.n,t.nT/r.n,t.Ese/r.n,(t.Edep+t.Erad+t.Eback+t.Etrans+t.Ese)/(p.E0*r.n),t.seLimited].join(',')+'\n';}
+  let csv=`# CRIM thin-film secondary emission; documented metal hybrid / Si dielectric extension\n# material,${MATS[p.matKey].name}\n# beam_keV,${p.E0}\n# primary_cutoff_keV,${p.Ecut}\n# tilt_deg,${p.tilt}\n# seed,${p.seed}\n# requested_histories_per_thickness,${p.n}\n# front_collection,${f}\n# back_collection,${b}\n`;
+  for(const [k,v] of Object.entries(sweepResult.se))csv+=`# SE_${k},${typeof v==='object'?'"'+JSON.stringify(v).replaceAll('"','""')+'"':v}\n`;
+  csv+='# Si electronic energies below are subsets of deposition; not calculated prompt heat\n';
+  csv+='thickness_nm,histories,partial,front_yield,front_sem,back_yield,back_sem,collected_yield,collected_sem,primary_backscatter,primary_transmitted,SE_escaped_keV_per_incident,energy_balance_fraction,fast_secondary_front,fast_secondary_back,restricted_stopping_corrections,fast_secondary_tracks,fast_to_slow_handoffs,metal_pair_collisions,Si_gap_keV_per_incident,Si_valence_hole_keV_per_incident,Si_core_hole_keV_per_incident,Si_surface_work_keV_per_incident\n';
+  for(const r of rows){const a=ENGINE.secondarySummary(r,1,0),bb=ENGINE.secondarySummary(r,0,1),c=ENGINE.secondarySummary(r,f,b),t=r.tally;csv += [r.thickness*1e7,r.n,r===sweepResult.partial,a.yield,a.sem??'',bb.yield,bb.sem??'',c.yield,c.sem??'',t.nB/r.n,t.nT/r.n,t.Ese/r.n,(t.Edep+t.Erad+t.Eback+t.Etrans+t.Ese)/(p.E0*r.n),t.seFastFront/r.n,t.seFastBack/r.n,t.seStoppingCorrections,t.seFastTracks,t.seFastToSlow,t.sePairCollisions,...['EsiGap','EsiValenceHole','EsiCoreHole','EsiSurfaceWork'].map(k=>t[k]===undefined?'':t[k]/r.n)].join(',')+'\n';}
   saveFile('electron-thickness-sweep.csv',new Blob([csv],{type:'text/csv;charset=utf-8'}));
 };
 
@@ -948,7 +1215,7 @@ if(qa>=0&&qa<=80){ $('tilt').value=Math.round(qa); $('tiltOut').textContent=Math
 /* When embedded in an iframe, tell the host page how tall the content is so it can size the frame. */
 if(window.parent!==window){ let lastH=0; const post=()=>{ const h=Math.ceil(document.documentElement.scrollHeight); if(Math.abs(h-lastH)>2){ lastH=h; try{ window.parent.postMessage({type:'electron-mc-height',height:h},'*'); }catch(e){} } };
   try{ new ResizeObserver(post).observe(document.body); }catch(e){} window.addEventListener('load',post); setInterval(post,1500); post(); }
-syncMat(); $('nOut').textContent=COUNTS[$('nEl').value].toLocaleString('en-US'); $('trOut').textContent=$('nTr').value;
+syncMat(); syncSecondaryInfo(); $('nOut').textContent=COUNTS[$('nEl').value].toLocaleString('en-US'); $('trOut').textContent=$('nTr').value;
 let rq=0; const redraw=()=>{ cancelAnimationFrame(rq); rq=requestAnimationFrame(()=>{ drawView(); drawCharts(); drawSweep(); }); };
 new ResizeObserver(redraw).observe($('view')); window.addEventListener('resize',redraw);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',redraw);
