@@ -1,5 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Electron Beam Monte Carlo</title>
+<meta name="claude:search" content="A browser Monte Carlo simulator for electron beams from 100 eV to 1 MeV in water, tissue, Si, Fe, Ge, CdTe and gold. Shows trajectories, the interaction volume with energy contours, depth-dose and backscatter; an advanced mode adds secondary-electron yields from the top and bottom surfaces, electron-hole pair counts and yield sweeps against film thickness or beam energy. A dark detector-style plot beside a control rail, similar to CASINO or Joy-style SEM simulations.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
@@ -25,6 +26,8 @@
   --plot:#070A0F; --plot-ink:#A3AFBF; --plot-grid:#1A2230;
   --back:#FF9550; --trans:#3CCFC5; --abs:#8AA2FF; color-scheme:dark }
 *{box-sizing:border-box}
+[hidden]{display:none!important}
+.nt{text-transform:none}
 body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.45;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 40px}
 .wrap{max-width:1320px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
@@ -53,6 +56,34 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .chips{display:flex;flex-wrap:wrap;gap:4px}
 .chipb{all:unset;cursor:pointer;font-family:var(--f-mono);font-size:11px;padding:3px 7px;border-radius:3px;background:var(--chip);color:var(--ink)}
 .chipb:hover{background:var(--line)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.two .field{gap:4px;min-width:0}
+.two input,.two select{width:100%}
+.advbox{display:flex;flex-direction:column;gap:10px;border-left:2px solid var(--accent);padding-left:10px}
+.ys{display:flex;flex-direction:column;gap:12px}
+.sctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 14px;align-items:end}
+.sctl .field{gap:5px;min-width:0}
+.sctl select,.sctl input{width:100%}
+.sctl .wide{grid-column:span 2}
+.ysbtns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn2{all:unset;cursor:pointer;background:var(--accent);color:var(--accent-ink);font-family:var(--f-disp);font-stretch:85%;font-weight:700;font-size:13.5px;letter-spacing:.04em;text-transform:uppercase;padding:8px 14px;border-radius:4px}
+.btn2:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#ysChart{width:100%;aspect-ratio:2/1;display:block;max-width:100%}
+@media (max-width:600px){#ysChart{aspect-ratio:4/3}}
+.ysruns{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:3px 4px 3px 10px;font-size:12.5px;max-width:100%}
+.chip .lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip .dash{width:18px;height:0;border-top:2px solid var(--ink);flex:0 0 auto}
+.chipx{all:unset;cursor:pointer;width:20px;height:20px;border-radius:50%;display:inline-grid;place-items:center;color:var(--muted);font-size:14px}
+.chipx:hover{background:var(--chip);color:var(--ink)}
+.chipx:focus-visible{outline:2px solid var(--accent)}
+.ystab{overflow:auto;max-height:320px;border:1px solid var(--line);border-radius:4px}
+.ystab table{border-collapse:collapse;font-family:var(--f-mono);font-size:11.5px;font-variant-numeric:tabular-nums;min-width:100%}
+.ystab th,.ystab td{padding:4px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+.ystab th{color:var(--muted);font-weight:600;position:sticky;top:0;background:var(--panel)}
+.ystab th:first-child,.ystab td:first-child{text-align:left}
+.unitsw{display:inline-flex;gap:4px;margin-left:6px;vertical-align:middle}
+.unitsw .tog{font-size:11px;padding:2px 7px}
 .ctl{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:-6px}
 .ctl .lab{margin-right:4px}
 .tog{all:unset;cursor:pointer;font-family:var(--f-mono);font-size:12px;padding:4px 9px;border-radius:3px;border:1px solid var(--line);color:var(--muted);background:var(--panel)}
@@ -159,6 +190,22 @@ textarea.fallback{width:100%;height:120px;font-family:var(--f-mono);font-size:11
   </div>
 
   <div class="field">
+    <div class="lab">Physics</div>
+    <div class="seg" id="physSeg"><button type="button" data-p="std" aria-pressed="true">Standard</button><button type="button" data-p="adv" aria-pressed="false">Advanced</button></div>
+    <p class="hint" id="physHint">Advanced adds secondary-electron emission, electron–hole pairs and the yield sweep.</p>
+    <div class="advbox" id="advBox" hidden>
+      <div class="two">
+        <div class="field"><label class="hint" for="seLam">SE escape depth λ (nm)</label><input type="number" id="seLam" step="any" min="0.01"></div>
+        <div class="field"><label class="hint" for="seEps">Energy per escaping SE ε (eV)</label><input type="number" id="seEps" step="any" min="1"></div>
+      </div>
+      <div class="field"><label class="hint" for="sePt">High-energy tail exponent p (0 = constant ε)</label><input type="number" id="sePt" step="any" min="0" max="2"></div>
+      <div class="field"><label class="hint" for="ehE">e–h pair creation energy (eV)</label><input type="number" id="ehE" step="any" min="0.5" placeholder="not a semiconductor"></div>
+      <p class="hint" id="seSrc"></p>
+      <button class="chipb" id="seReset" type="button">Reset to calibrated values</button>
+    </div>
+  </div>
+
+  <div class="field">
     <button class="btn" id="run" type="button">Run simulation</button>
     <div class="prog" aria-hidden="true"><i id="bar"></i></div>
     <p class="hint" id="status">Ready.</p>
@@ -185,12 +232,41 @@ textarea.fallback{width:100%;height:120px;font-family:var(--f-mono);font-size:11
   <div class="stats" id="stats"></div>
 
   <div class="charts">
-    <div class="card"><h2>Depth–dose <span id="ddNote">energy deposited per electron</span></h2><canvas id="ddChart" aria-label="Depth dose curve"></canvas></div>
+    <div class="card"><h2><span style="font:inherit;color:inherit">Depth–dose<span class="unitsw" id="ddUnits" hidden><button class="tog" type="button" data-u="kev" aria-pressed="true">keV</button><button class="tog" type="button" data-u="eh" aria-pressed="false">e–h pairs</button></span></span> <span id="ddNote">energy deposited per electron</span></h2><canvas id="ddChart" aria-label="Depth dose curve"></canvas></div>
     <div class="card"><h2>Exit energy spectrum <span>per incident electron</span></h2><canvas id="spChart" aria-label="Energy spectrum of backscattered and transmitted electrons"></canvas></div>
   </div>
 
+  <div class="card ys" id="ysCard" hidden>
+    <h2>Yield sweep <span id="ysNote">uses the material, energy, angle and physics settings on the left</span></h2>
+    <div class="sctl">
+      <div class="field wide"><span class="lab">Sweep</span><div class="seg" id="ysVar"><button type="button" data-v="thick" aria-pressed="true">Film thickness</button><button type="button" data-v="energy" aria-pressed="false">Beam energy</button></div></div>
+      <div class="field"><label class="lab" for="ysLo">From</label><input type="number" id="ysLo" step="any" min="0"></div>
+      <div class="field"><label class="lab" for="ysHi">To</label><input type="number" id="ysHi" step="any" min="0"></div>
+      <div class="field"><label class="lab" for="ysUnit">Unit</label><select id="ysUnit"><option>nm</option><option>µm</option></select></div>
+      <div class="field"><label class="lab" for="ysN">Points</label><select id="ysN"><option>6</option><option>10</option><option selected>15</option><option>20</option><option>30</option></select></div>
+      <div class="field"><label class="lab" for="ysE">Electrons per point</label><select id="ysE"><option>200</option><option>500</option><option selected>1000</option><option>2000</option><option>5000</option></select></div>
+      <div class="field"><span class="lab">Point spacing</span><div class="seg" id="ysSp"><button type="button" data-v="log" aria-pressed="true">Log</button><button type="button" data-v="lin" aria-pressed="false">Linear</button></div></div>
+      <div class="field"><span class="lab">Plot</span><div class="seg" id="ysQ"><button type="button" data-v="yield" aria-pressed="true">Yields</button><button type="button" data-v="eh" aria-pressed="false">e–h pairs</button></div></div>
+      <div class="field"><span class="lab">X axis</span><div class="seg" id="ysX"><button type="button" data-v="log" aria-pressed="false">Log</button><button type="button" data-v="lin" aria-pressed="true">Linear</button></div></div>
+      <div class="field"><span class="lab">Y axis</span><div class="seg" id="ysY"><button type="button" data-v="log" aria-pressed="false">Log</button><button type="button" data-v="lin" aria-pressed="true">Linear</button></div></div>
+    </div>
+    <div class="ctl" id="ysCurves" style="margin-top:0"><span class="lab">Curves</span></div>
+    <div class="ysbtns">
+      <button class="btn2" id="ysRun" type="button">Run sweep</button>
+      <button class="tog" id="ysClear" type="button">Remove all runs</button>
+      <button class="tog" id="ysCsv" type="button">Save CSV</button>
+      <button class="tog" id="ysPng" type="button">Save PNG</button>
+      <button class="tog" id="ysPdf" type="button">Save PDF</button>
+      <span class="hint" id="ysStatus">Each run adds curves, so you can compare materials or energies.</span>
+    </div>
+    <div class="prog" aria-hidden="true"><i id="ysBar"></i></div>
+    <canvas id="ysChart" aria-label="Electron yields plotted against film thickness or beam energy"></canvas>
+    <div class="ysruns" id="ysRuns"></div>
+    <div class="ystab" id="ysTable" hidden></div>
+  </div>
+
   <div class="foot">
-    <p><b>Model limits.</b> Energy loss is continuous (no straggling, no plasmon or core-loss events, no secondary electrons), so the transmitted spectrum width comes only from path-length variation. Screened Rutherford overestimates backscatter for heavy elements at low keV by ~10% compared with Mott cross sections. Bremsstrahlung energy is assumed to escape the sample. Below ~1 keV the Joy–Luo stopping power and the CSDA picture are approximate. Tracking stops at max(50 eV, 0.2% of E₀).</p>
+    <p><b>Model limits.</b> Energy loss is continuous (no straggling, no plasmon or core-loss events), so the transmitted spectrum width comes only from path-length variation. In Advanced mode, secondary-electron emission follows Joy's model: secondaries are generated in proportion to the collisional energy loss and escape a surface with probability exp(−d/λ); λ, ε and the tail exponent p (ε falls as (E/E<sub>ref</sub>)<sup>−p</sup> above the measured peak) are fitted per material to the median of the measured yield curves in D.C. Joy's database of electron–solid interactions, 0.1–21 keV. Measured yields scatter by a factor of 2–3 between laboratories (surface contamination, oxide, charging); the fits sit within that spread. Water and tissue use the ice and liquid-water data, which are the least consistent; CdTe uses pooled Cd and Te data. The secondaries themselves are not tracked. Electron–hole pairs are the deposited energy divided by the pair creation energy, with no recombination or surface losses. Screened Rutherford overestimates backscatter for heavy elements at low keV by ~10% compared with Mott cross sections. Bremsstrahlung energy is assumed to escape the sample. Below ~1 keV the Joy–Luo stopping power and the CSDA picture are approximate. Tracking stops at max(50 eV, 0.2% of E₀).</p>
     <button class="copy" id="copy" type="button">Copy results as CSV</button>
   </div>
   <textarea class="fallback" id="csvBox" hidden aria-label="Results CSV"></textarea>
@@ -278,7 +354,7 @@ function createSim(p) {
       var nzp = z + w * s;
       if (nzp < 0 || (film && nzp > T)) { // leaves the sample
         var zb = nzp < 0 ? 0 : T, sp = (zb - z) / w;
-        if (tally) { deposit(x + u * sp / 2, z + w * sp / 2, Sc * sp); tally.Erad += Sr * sp; }
+        if (tally) { deposit(x + u * sp / 2, z + w * sp / 2, Sc * sp); seAdd(z, z + w * sp, Sc * sp, E); tally.Erad += Sr * sp; }
         var Ex = E - S * sp; if (Ex < 0) Ex = 0;
         x += u * sp; z = zb;
         if (pts) pts.push(x, z, Ex);
@@ -286,11 +362,11 @@ function createSim(p) {
         return;
       }
       var dE = S * s;
-      if (tally) { deposit(x + u * s / 2, z + w * s / 2, Sc * s); tally.Erad += Sr * s; }
+      if (tally) { deposit(x + u * s / 2, z + w * s / 2, Sc * s); seAdd(z, nzp, Sc * s, E); tally.Erad += Sr * s; }
       x += u * s; y += v * s; z = nzp; E -= dE;
       if (z > maxz) maxz = z; var ax = x < 0 ? -x : x; if (ax > maxx) maxx = ax;
       if (E <= Ecut) {
-        if (tally) deposit(x, z, E);
+        if (tally) { deposit(x, z, E); seAdd(z, z, E, E); }
         if (pts) pts.push(x, z, Ecut);
         if (out) { out.fate = 0; out.E = 0; out.maxz = maxz; out.maxx = maxx; out.pts = pts; }
         return;
@@ -315,6 +391,33 @@ function createSim(p) {
       }
       if (pts) { var dx = x - lx, dz = z - lz; if (dx * dx + dz * dz > recStep * recStep) { pts.push(x, z, E); lx = x; lz = z; } }
     }
+  }
+  // Secondary-electron emission (Joy's model): a path segment from depth z1 to z2 that loses
+  // collisional energy e makes e/eps secondaries, each escaping a surface at distance d with
+  // probability exp(-d/lam). The escape factor is integrated exactly along the straight segment.
+  // High-energy tail: electrons faster than Em make secondaries more efficiently,
+  // eps(E) = eps0 * (E/Em)^-pt for E > Em (pt = 0 is Joy's original constant-eps model).
+  var SE = p.se || null, lamG = p.lamGrid || null, pG = p.pGrid || null;
+  var LP = p.lpGrid || null, LPb = LP ? new Float64Array(LP.ps.length) : null; // fitting only
+  function escF(z1, z2, lam) {
+    var a = z1 / lam, b = z2 / lam, d = b - a;
+    if (d < 1e-9 && d > -1e-9) return Math.exp(-a);
+    return (Math.exp(-a) - Math.exp(-b)) / d;
+  }
+  function seAdd(z1, z2, e, Eloc) {
+    if (!tally) return;
+    if (SE) {
+      var boost = (SE.pt > 0 && SE.Em > 0 && Eloc > SE.Em) ? Math.pow(Eloc / SE.Em, SE.pt) : 1;
+      var n = e * 1000 / SE.eps * boost;
+      tally.seTop += n * escF(z1, z2, SE.lam);
+      if (film) tally.seBot += n * escF(T - z1, T - z2, SE.lam);
+    }
+    if (lamG) for (var g = 0; g < lamG.length; g++) tally.seK[g] += e * escF(z1, z2, lamG[g]);
+    if (LP) { var rr = Eloc > LP.Eref ? Eloc / LP.Eref : 1, nl = LP.lams.length, np = LP.ps.length;
+      for (var hh = 0; hh < np; hh++) LPb[hh] = rr > 1 ? Math.pow(rr, LP.ps[hh]) : 1;
+      for (var gg = 0; gg < nl; gg++) { var ff = e * escF(z1, z2, LP.lams[gg]); for (var h2 = 0; h2 < np; h2++) tally.seLP[gg * np + h2] += ff * LPb[h2]; } }
+    if (pG) { var f0 = e * escF(z1, z2, p.pLam), r = Eloc > p.pEm ? Eloc / p.pEm : 1;
+      for (var h = 0; h < pG.length; h++) tally.seP[h] += f0 * (r > 1 ? Math.pow(r, pG[h]) : 1); }
   }
   function deposit(x, z, e) {
     tally.Edep += e;
@@ -341,7 +444,7 @@ function createSim(p) {
   map = new Float64Array(NX * NZ); dep = new Float64Array(ND);
   depX = new Float64Array(NDX); exitX = new Float32Array(p.n);
   specB = new Float64Array(NS); specT = new Float64Array(NS);
-  tally = { Edep: 0, Erad: 0, Eout: 0, Eback: 0, Etrans: 0, nB: 0, nT: 0, nA: 0, sumMaxZ: 0 };
+  tally = { Edep: 0, Erad: 0, Eout: 0, Eback: 0, Etrans: 0, nB: 0, nT: 0, nA: 0, sumMaxZ: 0, seTop: 0, seBot: 0, seK: lamG ? new Float64Array(lamG.length) : null, seP: pG ? new Float64Array(pG.length) : null, seLP: LP ? new Float64Array(LP.lams.length * LP.ps.length) : null };
   var trajs = [], nDone = 0;
   function step(ms) {
    var t0 = Date.now();
@@ -357,7 +460,7 @@ function createSim(p) {
    return nDone >= p.n;
   }
   function result() { return {
-    E0: E0, Ecut: Ecut, n: nDone, nReq: p.n, fov: p.fov || 0, thick: T, tilt: p.tilt, matKey: p.matKey,
+    E0: E0, Ecut: Ecut, n: nDone, nReq: p.n, fov: p.fov || 0, se: p.se || null, thick: T, tilt: p.tilt, matKey: p.matKey,
     R: M.R, S0col: M.S0col, S0rad: M.S0rad, lam0: M.lam0,
     Zg: Zg, Xg: Xg, NX: NX, NZ: NZ, ND: ND, NS: NS,
     map: map, dep: dep, depX: depX, NDX: NDX, exitX: exitX.slice(0, nExit), specB: specB, specT: specT, tally: tally, trajs: trajs
@@ -371,6 +474,21 @@ if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof modul
   self.onmessage = function (ev) {
     var m = ev.data;
     if (m.cmd === 'stop') { stopReq = true; return; }
+    if (m.cmd === 'sweep') {
+      stopReq = false; var list = m.list, idx = 0; sim = createSim(list[0]);
+      (function tickS() {
+        var fin = sim.step(150);
+        if (fin || stopReq) {
+          var r = sim.result();
+          if (r.n > 0) self.postMessage({ type: 'point', i: idx, x: m.xs[idx], s: summarize(r) });
+          idx++;
+          if (stopReq || idx >= list.length) { self.postMessage({ type: 'sweepDone', stopped: stopReq }); return; }
+          sim = createSim(list[idx]);
+        } else self.postMessage({ type: 'sprog', i: idx, done: sim.done(), total: list[idx].n });
+        setTimeout(tickS, 0);
+      })();
+      return;
+    }
     var p = m.p || m; stopReq = false; sim = createSim(p);
     (function tick() {
       var fin = sim.step(150);
@@ -380,7 +498,13 @@ if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof modul
     })();
   };
 }
-if (typeof module !== 'undefined') module.exports = { simulate: simulate, createSim: createSim, buildModel: buildModel };
+/* per-run summary for sweeps: yields per incident electron, energies in keV */
+function summarize(r) {
+  var T = r.tally, n = r.n;
+  return { n: n, eta: T.nB / n, trans: T.nT / n, deltaTop: T.seTop / n, deltaBot: T.seBot / n,
+    edep: T.Edep / n, eback: T.Eback / n, etrans: T.Etrans / n, erad: T.Erad / n };
+}
+if (typeof module !== 'undefined') module.exports = { simulate: simulate, createSim: createSim, buildModel: buildModel, summarize: summarize };
 </script><script>
 (function(){
 const MATS = {
@@ -411,10 +535,10 @@ function syncMat(){ [...matsEl.children].forEach(b=>b.setAttribute('aria-pressed
   let za=0; const A={H:1.008,C:12.011,N:14.007,O:15.999,Si:28.0855,Fe:55.845,Ge:72.63,Cd:112.414,Te:127.6,Au:196.967},Z={H:1,C:6,N:7,O:8,Si:14,Fe:26,Ge:32,Cd:48,Te:52,Au:79};
   Object.entries(m.comp).forEach(([e,w])=>za+=w*Z[e]/A[e]);
   const comp=Object.keys(m.comp).length>1?' · '+Object.entries(m.comp).map(([e,w])=>e+' '+(w*100).toFixed(1)+'%').join(', '):'';
-  $('matinfo').textContent=`ρ ${m.rho} g/cm³ · ⟨Z/A⟩ ${za.toFixed(4)} · I ${m.I} eV${comp}`; store.set('mat',st.mat); }
+  $('matinfo').textContent=`ρ ${m.rho} g/cm³ · ⟨Z/A⟩ ${za.toFixed(4)} · I ${m.I} eV${comp}`; store.set('mat',st.mat); if(typeof ysDefaults==='function'&&st.sePar){ syncSe(); ysDefaults(false); } }
 const eS=$('eSlider'),eN=$('eNum'),eU=$('eUnit');
 const UF={eV:1e-3,keV:1,MeV:1000};
-function setE(k,from){ k=Math.min(1000,Math.max(0.1,k)); st.E=k; $('eOut').textContent=fmtE(k);
+function setE(k,from){ k=Math.min(1000,Math.max(0.1,k)); st.E=k; if(typeof ys!=='undefined'&&ys) setTimeout(()=>ysDefaults(false),0); $('eOut').textContent=fmtE(k);
   if(from!=='slider') eS.value=Math.round((Math.log10(k)+1)/4*1000);
   if(from!=='num'){ const u=k<1?'eV':k<1000?'keV':'MeV'; eU.value=u; eN.value=+(k/UF[u]).toPrecision(5); } store.set('E',k); }
 eS.oninput=()=>setE(+(10**(eS.value/1000*4-1)).toPrecision(3),'slider');
@@ -433,7 +557,7 @@ function makeWorker(){ try{ return new Worker(URL.createObjectURL(new Blob([SRC]
 function params(){ const m=MATS[st.mat]; let thick=0;
   if(st.geo==='film'){ const v=parseFloat($('tNum').value); const f={nm:1e-7,'µm':1e-4,mm:0.1}[$('tUnit').value]; thick=v>0?v*f:1e-5; }
   let fov=0; if(st.fov==='fixed'){ const v=parseFloat($('fovNum').value); const f={nm:1e-7,'µm':1e-4,mm:0.1}[$('fovUnit').value]; fov=v>0?v*f:0; }
-  const n=COUNTS[$('nEl').value]; return {mat:m,matKey:st.mat,E0:st.E,Ecut:Math.max(0.05,0.002*st.E),thick,tilt:+$('tilt').value,n,nTraj:Math.min(n,+$('nTr').value),fov}; }
+  const n=COUNTS[$('nEl').value]; return {mat:m,matKey:st.mat,E0:st.E,Ecut:Math.max(0.05,0.002*st.E),thick,tilt:+$('tilt').value,n,nTraj:Math.min(n,+$('nTr').value),fov,se:seParams(),eh:sePar(st.mat).eh}; }
 st.fov='auto';
 function syncFov(){ [...$('fovSeg').children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.f===st.fov)); $('fovRow').hidden=$('fovHint').hidden=st.fov!=='fixed';
   try{ localStorage.setItem('fov',JSON.stringify({m:st.fov,v:$('fovNum').value,u:$('fovUnit').value})); }catch(e){} }
@@ -445,7 +569,7 @@ function run(){
   if(st.running){ if(st.worker){ st.worker.postMessage({cmd:'stop'}); $('status').textContent='Stopping… finishing the current electron.'; } return; }
   const p=params(); st.running=true; $('run').textContent='Stop and show results'; $('bar').style.width='0%';
   $('status').textContent=`Tracking ${p.n.toLocaleString('en-US')} electrons…`; const t0=performance.now();
-  const done=res=>{ st.res=res; drawAll(); const secs=((performance.now()-t0)/1000).toFixed(1);
+  const done=res=>{ res.eh=p.eh; st.res=res; drawAll(); if(st.phys==='adv'){ ysDefaults(false); syncPhys(); } const secs=((performance.now()-t0)/1000).toFixed(1);
     finish(res.n<res.nReq?`Stopped after ${res.n.toLocaleString('en-US')} of ${res.nReq.toLocaleString('en-US')} electrons (${secs} s).`:`${res.n.toLocaleString('en-US')} electrons in ${secs} s.`); };
   const w=makeWorker();
   if(w){ st.worker=w; w.onmessage=ev=>{ const d=ev.data; if(d.type==='progress'){ const fr=d.done/d.total, el=(performance.now()-t0)/1000, left=Math.max(0,el/fr-el);
@@ -691,7 +815,9 @@ function drawCharts(){
   const x=[],y=[]; for(let i=0;i<R.ND;i++){ x.push((i+.5)*bw*L.f); y.push(R.dep[i]/R.n/(bw*L.f)); }
   const marks=[]; if(R.thick===0 && R.R<=R.Zg*1.001) marks.push({x:R.R*L.f,label:'R CSDA'});
   const md=R.tally.sumMaxZ/R.n; marks.push({x:md*L.f,label:'mean max depth'});
-  chart($('ddChart'),{series:[{x,y,color:css('--accent')}],xmin:0,xmax:R.Zg*L.f,xlabel:'depth ('+L.u+')',ylabel:'keV / e⁻ / '+L.u,marks});
+  const ehOn=st.phys==='adv'&&R.eh&&st.ddU==='eh'; $('ddUnits').hidden=!(st.phys==='adv'&&R.eh);
+  const yy=ehOn?y.map(v=>v*1000/R.eh):y; $('ddNote').textContent=ehOn?`electron–hole pairs generated per electron (ε = ${R.eh} eV)`:'energy deposited per electron';
+  chart($('ddChart'),{series:[{x,y:yy,color:css('--accent')}],xmin:0,xmax:R.Zg*L.f,xlabel:'depth ('+L.u+')',ylabel:(ehOn?'pairs':'keV')+' / e⁻ / '+L.u,marks});
   const xs=[],yb=[],yt=[]; for(let i=0;i<R.NS;i++){ xs.push((i+.5)/R.NS); yb.push(R.specB[i]/R.n*R.NS); yt.push(R.specT[i]/R.n*R.NS); }
   const any=R.tally.nB+R.tally.nT>0;
   chart($('spChart'),{series:[{x:xs,y:yb,color:css('--back'),name:'backscattered'},...(R.thick>0?[{x:xs,y:yt,color:css('--trans'),name:'transmitted'}]:[])],xmin:0,xmax:1,xlabel:'exit energy  E / E₀',ylabel:'electrons per unit E/E₀',empty:any?'':'No electrons left the sample'});
@@ -736,7 +862,7 @@ function drawStats(){
   const film=R.thick>0;
   const err=k=>{const p=k/n; return '± '+pct(Math.sqrt(p*(1-p)/n))+' %';};
   const tiles=[
-    ['Backscatter η',pct(T.nB/n),'%',`${err(T.nB)} · carries ${pct(T.Eback/E0n)}% of energy`],
+    ['Backscatter <span class="nt">η</span>',pct(T.nB/n),'%',`${err(T.nB)} · carries ${pct(T.Eback/E0n)}% of energy`],
     film?['Transmitted',pct(T.nT/n),'%',`${err(T.nT)} · carries ${pct(T.Etrans/E0n)}% of energy`]:['Stopped in sample',pct(T.nA/n),'%',`${T.nA.toLocaleString('en-US')} of ${n.toLocaleString('en-US')} electrons`],
     (()=>{ const L=lateral(R); return L&&L.v?[L.label,...fmtL(L.v).split(' '),L.note]:[(L&&L.label)||'Lateral width','—','',L?L.note:'not enough data']; })(),
     ['Energy deposited',pct(T.Edep/E0n),'%',`${sig(T.Edep/n)} keV per incident e⁻`],
@@ -746,20 +872,194 @@ function drawStats(){
     ['Stopping power',sig((R.S0col+R.S0rad)/1e4),'keV/µm',`${sig((R.S0col)/m.rho/1000)} col + ${sig(R.S0rad/m.rho/1000)} rad MeV·cm²/g`],
     ['Elastic mean free path',...fmtL(R.lam0).split(' '),`at ${fmtE(R.E0)}`]
   ];
+  if(st.phys==='adv'&&R.se){ const lamNm=R.se.lam*1e7, d=T.seTop/n, adv=[
+      ['SE yield <span class="nt">δ</span>, top',sig(d,3),'',`total δ+η = ${sig(d+T.nB/n,3)} · λ ${sig(lamNm)} nm, ε ${sig(R.se.eps)} eV, p ${sig(R.se.pt||0)}`],
+      ...(film?[['SE yield <span class="nt">δ</span>, bottom',sig(T.seBot/n,3),'',`exit surface · δ+T = ${sig(T.seBot/n+T.nT/n,3)}`]]:[]),
+      R.eh?['e–h pairs',sig(T.Edep*1000/R.eh/n,3),'per e⁻',`ε = ${R.eh} eV · ${sci(T.Edep*1000/R.eh/n*NA_PER_S)} pairs/s at 1 nA`]:['e–h pairs','—','','not a semiconductor: enter a pair energy under Advanced']];
+    tiles.splice(1,0,...adv); }
   $('stats').innerHTML=tiles.map(t=>`<div class="stat"><span class="k">${t[0]}</span><span class="v">${t[1]}<small>${t[2]}</small></span><span class="d">${t[3]}</span></div>`).join('');
 }
 function drawAll(){ ctInfo(); drawView(); drawStats(); drawCharts(); }
 
 /* ---------- CSV ---------- */
 function csv(){ const R=st.res; if(!R) return ''; const m=MATS[R.matKey], bw=R.Zg/R.ND, T=R.tally;
-  let s=`# Electron Beam Monte Carlo\n# material,${m.name}\n# E0_keV,${R.E0}\n# thickness_cm,${R.thick||'bulk'}\n# tilt_deg,${R.tilt}\n# electrons,${R.n}\n# backscatter_eta,${T.nB/R.n}\n# transmitted,${T.nT/R.n}\n# deposited_fraction,${T.Edep/R.E0/R.n}\n# CSDA_range_cm,${R.R}\n# ${R.thick>0?'lateral_FWHM_cm':'lateral_width50_cm'},${(lateral(R)||{}).v||''}\n${(()=>{ const {lev}=contourData(R); return CLEV.map(p=>`# contour_${p}pct_depth_cm,${lev[p]?lev[p].depth:''}\n# contour_${p}pct_width_cm,${lev[p]?lev[p].width:''}\n`).join(''); })()}\ndepth_cm,keV_per_electron_per_cm\n`;
-  for(let i=0;i<R.ND;i++) s+=`${((i+.5)*bw).toExponential(5)},${(R.dep[i]/R.n/bw).toExponential(5)}\n`;
+  let s=`# Electron Beam Monte Carlo\n# material,${m.name}\n# E0_keV,${R.E0}\n# thickness_cm,${R.thick||'bulk'}\n# tilt_deg,${R.tilt}\n# electrons,${R.n}\n# backscatter_eta,${T.nB/R.n}\n# transmitted,${T.nT/R.n}\n# deposited_fraction,${T.Edep/R.E0/R.n}\n# CSDA_range_cm,${R.R}\n# ${R.thick>0?'lateral_FWHM_cm':'lateral_width50_cm'},${(lateral(R)||{}).v||''}\n${(()=>{ const {lev}=contourData(R); return CLEV.map(p=>`# contour_${p}pct_depth_cm,${lev[p]?lev[p].depth:''}\n# contour_${p}pct_width_cm,${lev[p]?lev[p].width:''}\n`).join(''); })()}${R.se?`# SE_lambda_nm,${R.se.lam*1e7}\n# SE_eps_eV,${R.se.eps}\n# SE_tail_exponent_p,${R.se.pt||0}\n# SE_tail_ref_keV,${R.se.Em||''}\n# SE_yield_top,${T.seTop/R.n}\n# SE_yield_bottom,${R.thick>0?T.seBot/R.n:''}\n`:''}${R.eh?`# eh_pair_energy_eV,${R.eh}\n# eh_pairs_per_electron,${T.Edep*1000/R.eh/R.n}\n`:''}\ndepth_cm,keV_per_electron_per_cm${R.eh?',eh_pairs_per_electron_per_cm':''}\n`;
+  for(let i=0;i<R.ND;i++) s+=`${((i+.5)*bw).toExponential(5)},${(R.dep[i]/R.n/bw).toExponential(5)}${R.eh?','+(R.dep[i]/R.n/bw*1000/R.eh).toExponential(5):''}\n`;
   s+=`\nE_over_E0,backscattered_per_electron,transmitted_per_electron\n`;
   for(let i=0;i<R.NS;i++) s+=`${((i+.5)/R.NS).toFixed(4)},${R.specB[i]/R.n},${R.specT[i]/R.n}\n`;
   return s; }
 $('copy').onclick=()=>{ const s=csv(); if(!s) return; const box=$('csvBox');
   const fb=()=>{ box.hidden=false; box.value=s; box.focus(); box.select(); $('copy').textContent='Select the text below and copy'; };
   try{ navigator.clipboard.writeText(s).then(()=>{ $('copy').textContent='Copied'; setTimeout(()=>$('copy').textContent='Copy results as CSV',1600); },fb); }catch(e){ fb(); } };
+
+/* ---------- advanced physics: secondary electrons and electron-hole pairs ---------- */
+// lam (nm), eps (eV) and pt fitted in this engine to measured bulk SE yield curves from D.C. Joy,
+// "A database of electron-solid interactions" (rev. 04-02). For each material the data sets were binned in
+// energy (4 bins/decade, 0.1-21 keV); the median across data sets in each bin is the target, and the fit
+// minimises weighted log residuals (weight sqrt(number of sets)). eps(E) = eps*(E/Em)^-pt above Em, where Em
+// is the energy of the highest measured bin. eh: mean energy per electron-hole pair (eV); null where the
+// material is not a semiconductor.
+const SEP={
+  water:{lam:1.39,pt:0.44,eps:36,Em:0.21,src:'Fitted to 3 measured data sets for ice and liquid water (Joy database); these scatter widely and the fit is within ±50% (rms 27% in log).',eh:null},
+  tissue:{lam:1.39,pt:0.44,eps:36,Em:0.21,src:'No tissue data; uses the water fit (3 data sets for ice and liquid water, Joy database).',eh:null},
+  si:{lam:1.93,pt:0.32,eps:116,Em:0.67,src:'Fitted to 11 measured data sets (Joy database); rms deviation 20% in log, inside the spread between laboratories.',eh:3.62},
+  fe:{lam:0.37,pt:0.28,eps:66,Em:0.37,src:'Fitted to 3 measured data sets (Joy database); rms deviation 7% in log.',eh:null},
+  ge:{lam:0.85,pt:0.40,eps:87,Em:0.67,src:'Fitted to 5 measured data sets (Joy database); rms deviation 18% in log.',eh:2.96},
+  cdte:{lam:1.39,pt:0.40,eps:98,Em:1.19,src:'No CdTe measurement; fitted to 7 data sets for Cd and Te pooled (Joy database); rms deviation 9% in log.',eh:4.43},
+  au:{lam:0.32,pt:0.20,eps:50,Em:0.67,src:'Fitted to 11 measured data sets (Joy database); rms deviation 11% in log.',eh:null}
+};
+st.sePar={}; try{ st.sePar=JSON.parse(store.get('sePar')||'{}')||{}; }catch(e){ st.sePar={}; }
+function sePar(k){ const d=SEP[k], o=st.sePar[k]||{}; return {lam:o.lam>0?o.lam:d.lam, eps:o.eps>0?o.eps:d.eps, pt:(o.pt>=0&&o.pt!==undefined&&o.pt!==null)?o.pt:d.pt, Em:d.Em, eh:('eh' in o)?(o.eh>0?o.eh:null):d.eh}; }
+function seParams(){ const p=sePar(st.mat); return {lam:p.lam*1e-7, eps:p.eps, pt:p.pt, Em:p.Em}; }
+st.phys=store.get('phys')==='adv'?'adv':'std';
+function syncPhys(){ [...$('physSeg').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===st.phys)); const adv=st.phys==='adv';
+  $('advBox').hidden=!adv; $('physHint').hidden=adv; $('ysCard').hidden=!adv; $('ddUnits').hidden=!(adv&&st.res&&st.res.eh);
+  store.set('phys',st.phys); syncSe(); if(st.res){ drawStats(); drawCharts(); } if(adv){ ysDefaults(false); ysDraw(); } }
+function syncSe(){ const p=sePar(st.mat), d=SEP[st.mat];
+  $('seLam').value=p.lam; $('seEps').value=p.eps; $('sePt').value=p.pt; $('ehE').value=p.eh||'';
+  const edited=!!st.sePar[st.mat];
+  $('seSrc').textContent=MATS[st.mat].name+': '+d.src+(edited?' Edited values in use.':'')+(d.eh?` Pair energy ${d.eh} eV.`:' No pair energy by default (not a semiconductor).'); }
+function saveSe(){ try{ store.set('sePar',JSON.stringify(st.sePar)); }catch(e){} syncSe(); }
+$('physSeg').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; st.phys=b.dataset.p; syncPhys(); };
+$('seLam').onchange=()=>{ const v=parseFloat($('seLam').value); (st.sePar[st.mat]=st.sePar[st.mat]||{}).lam=v>0?v:undefined; saveSe(); };
+$('seEps').onchange=()=>{ const v=parseFloat($('seEps').value); (st.sePar[st.mat]=st.sePar[st.mat]||{}).eps=v>0?v:undefined; saveSe(); };
+$('sePt').onchange=()=>{ const v=parseFloat($('sePt').value); (st.sePar[st.mat]=st.sePar[st.mat]||{}).pt=v>=0?v:undefined; saveSe(); };
+$('ehE').onchange=()=>{ const v=parseFloat($('ehE').value); (st.sePar[st.mat]=st.sePar[st.mat]||{}).eh=v>0?v:0; saveSe(); };
+$('seReset').onclick=()=>{ delete st.sePar[st.mat]; saveSe(); };
+st.ddU='kev';
+$('ddUnits').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; st.ddU=b.dataset.u; [...$('ddUnits').children].forEach(x=>x.setAttribute('aria-pressed',x===b)); drawCharts(); };
+const NA_PER_S=6.2415e9; // electrons per second in 1 nA
+function sci(v){ if(!(v>0)) return '0'; const e=Math.floor(Math.log10(v)), m=v/10**e, sup={'-':'⁻','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'}; return (e>=-2&&e<=4)?sig(v,3):`${m.toFixed(2)}×10${String(e).split('').map(c=>sup[c]).join('')}`; }
+
+/* ---------- yield sweep ---------- */
+const ys={runs:[],active:null,nextId:1,curves:new Set(['deltaTop','deltaBot','eta']),dirty:false};
+const YC=[['deltaTop','SE δ, top','--abs'],['deltaBot','SE δ, bottom','--trans'],['eta','BSE η','--back'],['trans','Transmitted','--muted'],['total','Total top (δ+η)','--accent']];
+const DASHES=[[],[7,4],[2,3],[9,3,2,3],[4,2]];
+try{ const c=JSON.parse(store.get('ysCurves')||'null'); if(Array.isArray(c)) ys.curves=new Set(c); }catch(e){}
+(function(){ const el=$('ysCurves'); YC.forEach(([k,l,c])=>{ const b=document.createElement('button'); b.type='button'; b.className='tog'; b.dataset.k=k;
+  b.innerHTML=`<span style="display:inline-block;width:12px;height:3px;background:var(${c});vertical-align:middle;margin-right:6px"></span>${l}`;
+  b.setAttribute('aria-pressed',ys.curves.has(k)); b.onclick=()=>{ ys.curves.has(k)?ys.curves.delete(k):ys.curves.add(k); b.setAttribute('aria-pressed',ys.curves.has(k)); store.set('ysCurves',JSON.stringify([...ys.curves])); ysDraw(); }; el.appendChild(b); }); })();
+function segv(id){ return $(id).querySelector('[aria-pressed="true"]').dataset.v; }
+function segOn(id,fn){ $(id).onclick=e=>{ const b=e.target.closest('button'); if(!b) return; [...$(id).children].forEach(x=>x.setAttribute('aria-pressed',x===b)); fn&&fn(b.dataset.v); }; }
+segOn('ysSp'); segOn('ysX',()=>ysDraw()); segOn('ysY',()=>ysDraw()); segOn('ysQ',()=>{ $('ysCurves').hidden=segv('ysQ')!=='yield'; ysDraw(); });
+segOn('ysVar',v=>{ ysDefaults(true); });
+['ysLo','ysHi','ysUnit'].forEach(id=>$(id).addEventListener('change',()=>{ ys.dirty=true; }));
+let BM=null;
+function ysDefaults(force){ if(ys.dirty&&!force) return; const v=segv('ysVar');
+  if(v==='thick'){ $('ysUnit').innerHTML='<option>nm</option><option>µm</option>'; $('ysUnit').disabled=false;
+    let R=null; try{ R=(BM||(BM=new Function(SRC+';return buildModel;')()))(MATS[st.mat],st.E,Math.max(0.05,0.002*st.E)).R; }catch(e){} // CSDA range, cm
+    const hiCm=R?R*1.2:1e-4; const um=hiCm>=2e-4; $('ysUnit').value=um?'µm':'nm';
+    $('ysLo').value=um?0.001:1; $('ysHi').value=+(hiCm*(um?1e4:1e7)).toPrecision(2); }
+  else { $('ysUnit').innerHTML='<option>keV</option>'; $('ysUnit').disabled=true; $('ysLo').value=0.1; $('ysHi').value=10; }
+  if(force) ys.dirty=false; }
+function ysPoints(){ let lo=parseFloat($('ysLo').value), hi=parseFloat($('ysHi').value), n=+$('ysN').value; const v=segv('ysVar');
+  const f=v==='thick'?($('ysUnit').value==='µm'?1e-4:1e-7):1; // to cm or keV
+  if(!(lo>0)) lo=v==='thick'?1:0.1; if(!(hi>0)) hi=lo*100; if(hi<lo){ const t=lo; lo=hi; hi=t; }
+  if(v==='energy'){ lo=Math.max(0.1,Math.min(1000,lo)); hi=Math.max(0.1,Math.min(1000,hi)); }
+  $('ysLo').value=lo; $('ysHi').value=hi; if(hi===lo) n=1;
+  const lg=segv('ysSp')==='log', xs=[]; for(let i=0;i<n;i++){ const t=n===1?0:i/(n-1); xs.push(+(lg?lo*Math.pow(hi/lo,t):lo+(hi-lo)*t).toPrecision(3)); }
+  return {xs:xs.map(x=>x*f), unit:v==='thick'?$('ysUnit').value:'keV', f}; }
+function ysRun(){
+  if(ys.active){ ys.active.worker&&ys.active.worker.postMessage({cmd:'stop'}); $('ysStatus').textContent='Stopping after the current electron…'; return; }
+  const v=segv('ysVar'), P=ysPoints(), base=params(), nE=+$('ysE').value, m=MATS[st.mat];
+  const list=P.xs.map(x=>{ const p=Object.assign({},base,{n:nE,nTraj:0,fov:0});
+    if(v==='thick') p.thick=x; else { p.E0=x; p.Ecut=Math.max(0.05,0.002*x); }
+    return p; });
+  const geo=v==='thick'?`${fmtE(base.E0)}`:(base.thick>0?`${fmtL(base.thick)} film`:'bulk');
+  const r={id:ys.nextId++,v,label:`${m.name}, ${geo}${base.tilt?`, ${base.tilt}°`:''}`,matKey:st.mat,E0:base.E0,thick:base.thick,tilt:base.tilt,se:sePar(st.mat),eh:base.eh,n:nE,pts:[],status:'running',di:0};
+  const used=new Set(ys.runs.filter(x=>x.v===v).map(x=>x.di)); while(used.has(r.di)) r.di++;
+  if(ys.runs.length&&ys.runs[0].v!==v){ ys.runs=[]; } // a new sweep variable starts a fresh plot
+  ys.runs.push(r); ys.active=r; $('ysRun').textContent='Stop sweep'; $('ysBar').style.width='0%';
+  const w=makeWorker(); if(!w){ $('ysStatus').textContent='This browser cannot run background workers, so sweeps are unavailable.'; ys.active=null; return; }
+  r.worker=w; const t0=performance.now(), L=list.length;
+  w.onmessage=ev=>{ const d=ev.data;
+    if(d.type==='sprog'){ const fr=(d.i+d.done/d.total)/L, el=(performance.now()-t0)/1000, left=Math.max(0,el/Math.max(fr,1e-3)-el); $('ysBar').style.width=(fr*100).toFixed(1)+'%';
+      $('ysStatus').textContent=`${r.label}: point ${d.i+1} of ${L} · about ${left<90?Math.round(left)+' s':Math.round(left/60)+' min'} left`; }
+    else if(d.type==='point'){ r.pts.push({x:d.x,s:d.s}); ysDraw(); }
+    else if(d.type==='sweepDone'){ w.terminate(); r.worker=null; ys.active=null; r.status=d.stopped?'stopped':'done'; $('ysRun').textContent='Run sweep'; $('ysBar').style.width='100%';
+      $('ysStatus').textContent=`${r.label}: ${r.pts.length} of ${L} points${d.stopped?' (stopped)':''}, ${nE.toLocaleString('en-US')} electrons each, ${((performance.now()-t0)/1000).toFixed(1)} s.`;
+      if(!r.pts.length) ys.runs=ys.runs.filter(x=>x!==r); ysDraw(); } };
+  w.onerror=()=>{ w.terminate(); ys.active=null; $('ysRun').textContent='Run sweep'; $('ysStatus').textContent='The sweep failed to start. Reload the page and try again.'; };
+  w.postMessage({cmd:'sweep',list,xs:P.xs}); ysDraw();
+}
+$('ysRun').onclick=ysRun;
+$('ysClear').onclick=()=>{ if(ys.active){ ys.active.worker&&ys.active.worker.terminate(); ys.active=null; $('ysRun').textContent='Run sweep'; } ys.runs=[]; ysDraw(); };
+function ysVal(r,p,k){ const s=p.s; if(k==='total') return s.deltaTop+s.eta; if(k==='eh') return r.eh?s.edep*1000/r.eh:null; return s[k]; }
+function ysModel(){
+  const q=segv('ysQ'), xlog=segv('ysX')==='log', ylog=segv('ysY')==='log', v=ys.runs.length?ys.runs[0].v:segv('ysVar');
+  const unit=v==='thick'?($('ysUnit').value||'nm'):'keV', f=v==='thick'?(unit==='µm'?1e4:1e7):1;
+  const series=[]; let noEh=false;
+  ys.runs.forEach(r=>{ const pts=r.pts.slice().sort((a,b)=>a.x-b.x), dash=DASHES[r.di%DASHES.length];
+    const keys=q==='eh'?[['eh','e–h pairs','--accent']]:YC.filter(c=>ys.curves.has(c[0]));
+    keys.forEach(([k,l,c],ki)=>{ const x=[],y=[]; pts.forEach(p=>{ const val=ysVal(r,p,k); if(val==null||!isFinite(val)) return; if(ylog&&val<=0) return; x.push(p.x*f); y.push(val); });
+      if(q==='eh'&&!r.eh){ noEh=true; return; }
+      if(!x.length||(k!=='eh'&&!y.some(t=>t>0))) return;
+      series.push({x,y,color:q==='eh'?['--accent','--abs','--trans','--back','--muted'][r.di%5]:c,dash:q==='eh'?[]:dash,name:`${l} · ${r.label}`}); }); });
+  let xmin=Infinity,xmax=0; ys.runs.forEach(r=>r.pts.forEach(p=>{ const xv=p.x*f; if(xv<xmin) xmin=xv; if(xv>xmax) xmax=xv; }));
+  if(!isFinite(xmin)){ const P=ysPoints(); xmin=P.xs[0]*f; xmax=P.xs[P.xs.length-1]*f; }
+  if(xmax<=xmin) xmax=xmin*1.5;
+  const xlabel=v==='thick'?`film thickness (${unit})`:'beam energy (keV)';
+  const ylabel=q==='eh'?'e–h pairs per incident electron':'yield per incident electron';
+  const empty=series.length?'':ys.active?'Running the first points…':noEh?'No pair energy set for these materials: enter one under Advanced to plot e–h pairs.':'Run a sweep to plot electron yields against '+(v==='thick'?'film thickness.':'beam energy.');
+  return {series,xlog,ylog,xmin:xlog?xmin/1.1:0,xmax:xlog?xmax*1.1:xmax*1.03,xlabel,ylabel,empty,v,unit,f,q};
+}
+function ysChart(c,M,C){
+  const {ctx,w,h}=fitCanvas(c); ctx.clearRect(0,0,w,h); if(C.bg){ ctx.fillStyle=C.bg; ctx.fillRect(0,0,w,h); }
+  const font=s=>`${s}px "JetBrains Mono", ui-monospace, monospace`; ctx.font=font(11);
+  // legend rows on top
+  const lay=[]; let lx=0,row=0; const ml=64,mr=14;
+  M.series.forEach(s=>{ const tw=ctx.measureText(s.name).width+30; if(ml+lx+tw>w-mr&&lx>0){ row++; lx=0; } lay.push([s,ml+lx,row]); lx+=tw+12; });
+  const mt=M.series.length?16+(row+1)*16:14, mb=44, pw=w-ml-mr, ph=h-mt-mb;
+  lay.forEach(([s,x,r])=>{ const y=10+r*16+6; ctx.strokeStyle=C.col(s.color); ctx.lineWidth=2; ctx.setLineDash(s.dash); ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+20,y); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=C.ink; ctx.textAlign='left'; ctx.textBaseline='middle'; ctx.fillText(s.name,x+26,y); });
+  const lxf=v=>M.xlog?Math.log10(v):v, lyf=v=>M.ylog?Math.log10(v):v;
+  let ymin=Infinity,ymax=-Infinity; M.series.forEach(s=>s.y.forEach(v=>{ if(v>ymax) ymax=v; if(v<ymin) ymin=v; }));
+  if(!isFinite(ymax)){ ymax=1; ymin=M.ylog?0.01:0; }
+  let y0,y1,yt=[];
+  if(M.ylog){ y1=Math.log10(ymax*1.3); y0=Math.log10(Math.max(ymin,ymax*1e-5)/1.3); if(y1-y0<0.6){ const cc=(y0+y1)/2; y0=cc-0.3; y1=cc+0.3; }
+    const few=(y1-y0)<=2.5; for(let d=Math.floor(y0);d<=Math.ceil(y1);d++) (few?[1,2,5]:[1]).forEach(m=>{ const v=m*10**d; if(Math.log10(v)>=y0-1e-9&&Math.log10(v)<=y1+1e-9) yt.push(v); }); }
+  else { const t=ticks(0,ymax*1.08,5); y0=0; y1=t.v[t.v.length-1]<ymax*1.0?t.v[t.v.length-1]+t.step:t.v[t.v.length-1]; yt=ticks(0,y1,5).v; }
+  const x0=lxf(M.xmin), x1=lxf(M.xmax), X=x=>ml+(lxf(x)-x0)/(x1-x0)*pw, Y=y=>mt+ph-(lyf(y)-y0)/(y1-y0)*ph;
+  let xt=[]; if(M.xlog){ const few=(x1-x0)<=3.2; for(let d=Math.floor(x0);d<=Math.ceil(x1);d++) (few?[1,2,5]:[1]).forEach(m=>{ const v=m*10**d; if(v>=M.xmin&&v<=M.xmax) xt.push(v); }); } else xt=ticks(M.xmin,M.xmax,7).v.filter(v=>v>=M.xmin&&v<=M.xmax);
+  ctx.lineWidth=1; ctx.strokeStyle=C.grid;
+  yt.forEach(v=>{ const y=Y(v); if(y<mt-0.5||y>mt+ph+0.5) return; ctx.beginPath(); ctx.moveTo(ml,y); ctx.lineTo(ml+pw,y); ctx.stroke(); });
+  xt.forEach(v=>{ const x=X(v); ctx.beginPath(); ctx.moveTo(x,mt); ctx.lineTo(x,mt+ph); ctx.stroke(); });
+  ctx.strokeStyle=C.muted; ctx.beginPath(); ctx.moveTo(ml,mt); ctx.lineTo(ml,mt+ph); ctx.lineTo(ml+pw,mt+ph); ctx.stroke();
+  ctx.fillStyle=C.muted; ctx.font=font(11); ctx.textAlign='right'; ctx.textBaseline='middle';
+  yt.forEach(v=>{ const y=Y(v); if(y<mt-0.5||y>mt+ph+0.5) return; ctx.fillText(sig(v),ml-7,y); });
+  ctx.textAlign='center'; ctx.textBaseline='top'; xt.forEach(v=>{ const x=X(v); ctx.beginPath(); ctx.moveTo(x,mt+ph); ctx.lineTo(x,mt+ph+4); ctx.stroke(); ctx.fillText(sig(v),x,mt+ph+7); });
+  ctx.fillStyle=C.ink; ctx.font=font(12); ctx.textBaseline='bottom'; ctx.fillText(M.xlabel,ml+pw/2,h-4);
+  ctx.save(); ctx.translate(14,mt+ph/2); ctx.rotate(-Math.PI/2); ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(M.ylabel,0,0); ctx.restore();
+  ctx.save(); ctx.beginPath(); ctx.rect(ml,mt-3,pw,ph+6); ctx.clip();
+  M.series.forEach(s=>{ const col=C.col(s.color); const pts=s.x.map((x,i)=>[X(x),Y(s.y[i])]);
+    ctx.strokeStyle=col; ctx.lineWidth=2; ctx.lineJoin='round'; ctx.setLineDash(s.dash); ctx.beginPath(); pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=col; pts.forEach(p=>{ ctx.beginPath(); ctx.arc(p[0],p[1],3.2,0,7); ctx.fill(); }); });
+  ctx.restore();
+  if(M.empty){ ctx.fillStyle=C.muted; ctx.font=font(12); ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(M.empty,ml+pw/2,mt+ph/2); }
+}
+const LIGHT={'--abs':'#3B5BDB','--trans':'#0E8C84','--back':'#D9620E','--muted':'#5B6675','--accent':'#2B55E6'};
+function ysDraw(){ if(st.phys!=='adv') return; const M=ysModel();
+  ysChart($('ysChart'),M,{ink:css('--ink'),muted:css('--muted'),grid:css('--line'),col:t=>css(t)});
+  // run chips
+  $('ysRuns').innerHTML=ys.runs.map(r=>`<span class="chip"><i class="dash" style="border-top-style:${r.di%DASHES.length===0?'solid':r.di%DASHES.length===2?'dotted':'dashed'}"></i><span class="lbl">${r.label}${r.status==='running'?' · running':''}</span><button class="chipx" type="button" data-id="${r.id}" aria-label="Remove ${r.label}">×</button></span>`).join('');
+  $('ysRuns').querySelectorAll('.chipx').forEach(b=>b.onclick=()=>{ const r=ys.runs.find(x=>x.id===+b.dataset.id); if(r===ys.active){ r.worker&&r.worker.terminate(); ys.active=null; $('ysRun').textContent='Run sweep'; } ys.runs=ys.runs.filter(x=>x!==r); ysDraw(); });
+  // table
+  const show=ys.runs.filter(r=>r.pts.length); const tb=$('ysTable'); if(!show.length){ tb.hidden=true; tb.innerHTML=''; return; } tb.hidden=false;
+  const q=segv('ysQ'), cols=q==='eh'?[['eh','e–h pairs']]:[['deltaTop','δ top'],['deltaBot','δ bottom'],['eta','η'],['trans','T'],['total','δ+η']];
+  tb.innerHTML='<table><thead><tr><th>Run</th><th>'+(M.v==='thick'?`Thickness (${M.unit})`:'Energy (keV)')+'</th>'+cols.map(c=>`<th>${c[1]}</th>`).join('')+'</tr></thead><tbody>'+
+    show.map(r=>r.pts.slice().sort((a,b)=>a.x-b.x).map(p=>`<tr><td>${r.label}</td><td>${sig(p.x*M.f)}</td>`+cols.map(c=>{ const v=ysVal(r,p,c[0]); return `<td>${v==null?'—':sig(v,3)}</td>`; }).join('')+'</tr>').join('')).join('')+'</tbody></table>';
+}
+function ysCsv(){ let s="# Electron Beam Monte Carlo yield sweep (per incident electron; thickness in cm, energies in keV)\n# SE model: Joy, escape probability exp(-d/lambda); eps(E) = eps*(E/Emax)^-p above Emax\n";
+  s+='run,material,sweep,E0_keV,thickness_cm,tilt_deg,lambda_nm,eps_SE_eV,tail_p,eh_pair_eV,electrons,x,delta_top,delta_bottom,eta_backscatter,transmitted,deposited_keV,eh_pairs\n';
+  ys.runs.forEach(r=>r.pts.slice().sort((a,b)=>a.x-b.x).forEach(p=>{ const S=p.s; const E0=r.v==='energy'?p.x:r.E0, th=r.v==='thick'?p.x:r.thick;
+    s+=`"${r.label}",${MATS[r.matKey].name},${r.v==='thick'?'thickness':'energy'},${E0},${th||'bulk'},${r.tilt},${r.se.lam},${r.se.eps},${r.se.pt},${r.eh||''},${S.n},${p.x},${S.deltaTop.toPrecision(5)},${S.deltaBot.toPrecision(5)},${S.eta.toPrecision(5)},${S.trans.toPrecision(5)},${S.edep.toPrecision(5)},${r.eh?(S.edep*1000/r.eh).toPrecision(5):''}\n`; }));
+  return s; }
+function ysName(ext){ const M=ysModel(); return `electron-yield-vs-${M.v==='thick'?'thickness':'energy'}${M.q==='eh'?'-eh':''}.${ext}`; }
+function ysExport(){ const off=document.createElement('canvas'); off._w=1000; off._h=560; off._d=3.2;
+  ysChart(off,ysModel(),{bg:'#FFFFFF',ink:'#111821',muted:'#566273',grid:'#E1E5EA',col:t=>LIGHT[t]||'#2B55E6'}); return off; }
+$('ysCsv').onclick=()=>{ if(!ys.runs.some(r=>r.pts.length)) return; saveFile(ysName('csv'),new Blob([ysCsv()],{type:'text/csv'})).then(()=>{ $('ysStatus').textContent=$('svMsg').textContent; }); };
+$('ysPng').onclick=async()=>{ if(!ys.runs.some(r=>r.pts.length)) return; await saveFile(ysName('png'),await canvasBlob(ysExport(),'image/png')); $('ysStatus').textContent=$('svMsg').textContent; };
+$('ysPdf').onclick=async()=>{ if(!ys.runs.some(r=>r.pts.length)) return; const c=ysExport(); const jb=await canvasBlob(c,'image/jpeg',0.95); await saveFile(ysName('pdf'),pdfFromJpeg(new Uint8Array(await jb.arrayBuffer()),c.width,c.height)); $('ysStatus').textContent=$('svMsg').textContent; };
 
 /* ---------- init ---------- */
 let QP; try{ QP=new URLSearchParams(location.search); }catch(e){ QP=new URLSearchParams(''); }
@@ -771,8 +1071,8 @@ if(qa>=0&&qa<=80){ $('tilt').value=Math.round(qa); $('tiltOut').textContent=Math
 /* When embedded in an iframe, tell the host page how tall the content is so it can size the frame. */
 if(window.parent!==window){ let lastH=0; const post=()=>{ const h=Math.ceil(document.documentElement.scrollHeight); if(Math.abs(h-lastH)>2){ lastH=h; try{ window.parent.postMessage({type:'electron-mc-height',height:h},'*'); }catch(e){} } };
   try{ new ResizeObserver(post).observe(document.body); }catch(e){} window.addEventListener('load',post); setInterval(post,1500); post(); }
-syncMat(); $('nOut').textContent=COUNTS[$('nEl').value].toLocaleString('en-US'); $('trOut').textContent=$('nTr').value;
-let rq=0; const redraw=()=>{ cancelAnimationFrame(rq); rq=requestAnimationFrame(()=>{ drawView(); drawCharts(); }); };
+syncMat(); ysDefaults(true); syncPhys(); $('nOut').textContent=COUNTS[$('nEl').value].toLocaleString('en-US'); $('trOut').textContent=$('nTr').value;
+let rq=0; const redraw=()=>{ cancelAnimationFrame(rq); rq=requestAnimationFrame(()=>{ drawView(); drawCharts(); ysDraw(); }); };
 new ResizeObserver(redraw).observe($('view')); window.addEventListener('resize',redraw);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',redraw);
 new MutationObserver(redraw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
